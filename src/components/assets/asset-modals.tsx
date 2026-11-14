@@ -13,6 +13,7 @@ import {
   changeAssetStatus,
 } from "@/actions/assets";
 import { Loader2, AlertCircle, Trash2, CheckCircle2 } from "lucide-react";
+import { useCurrency } from "@/providers/currency-provider";
 
 interface OptionItem {
   id: string;
@@ -67,6 +68,7 @@ export function AssetFormModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { currency, format } = useCurrency();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,7 +203,7 @@ export function AssetFormModal({
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Purchase Cost ($) *
+              Cost (USD) *
             </label>
             <input
               type="number"
@@ -211,6 +213,11 @@ export function AssetFormModal({
               onChange={(e) => setFormData({ ...formData, purchaseCost: parseFloat(e.target.value) || 0 })}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
             />
+            {currency === "INR" && (
+              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                ≈ {format(Number(formData.purchaseCost || 0))}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1">

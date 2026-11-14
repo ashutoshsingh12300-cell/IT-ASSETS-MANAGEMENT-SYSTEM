@@ -26,6 +26,7 @@ import {
   Download,
 } from "lucide-react";
 import { exportRowsToCsv, CsvColumn } from "@/lib/csv-export";
+import { useCurrency } from "@/providers/currency-provider";
 
 interface LicenseTableProps {
   initialLicenses: any[];
@@ -38,6 +39,7 @@ export function LicenseTable({
   vendors,
   departments,
 }: LicenseTableProps) {
+  const { currency, format, convert } = useCurrency();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -75,11 +77,18 @@ export function LicenseTable({
       { header: "Vendor", accessor: (l) => l.vendor?.name || "Independent" },
       { header: "Department", accessor: (l) => l.department?.name || "Company-wide" },
       { header: "Billing Cycle", accessor: (l) => l.billingCycle },
-      { header: "Cost Per Cycle ($)", accessor: (l) => Number(l.costPerCycle) },
       {
-        header: "Monthly Equivalent ($)",
-        accessor: (l) => calculateMonthlyCost(Number(l.costPerCycle), l.billingCycle),
+        header: `Cost Per Cycle (${currency})`,
+        accessor: (l) => Math.round(convert(Number(l.costPerCycle)) * 100) / 100,
       },
+      {
+        header: `Monthly Equivalent (${currency})`,
+        accessor: (l) =>
+          Math.round(
+            convert(calculateMonthlyCost(Number(l.costPerCycle), l.billingCycle)) * 100
+          ) / 100,
+      },
+      { header: "Currency", accessor: () => currency },
       { header: "Assigned Seats", accessor: (l) => l._count?.seats ?? l.seats?.length ?? 0 },
       { header: "Total Seats", accessor: (l) => l.totalSeats },
       {
@@ -100,7 +109,7 @@ export function LicenseTable({
         accessor: (l) => (isExpiringSoon(l.renewalDate) ? "Yes" : "No"),
       },
     ],
-    []
+    [currency, convert]
   );
 
   const handleExportCsv = () => {
@@ -266,7 +275,7 @@ export function LicenseTable({
                       {/* Monthly-Equivalent Cost */}
                       <td className="px-5 py-4">
                         <div className="font-mono text-sm font-bold text-slate-900 dark:text-white">
-                          ${monthlyCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {format(monthlyCost)}
                           <span className="text-[11px] text-slate-400 font-normal"> / mo</span>
                         </div>
                         <div className="text-[11px] text-slate-400">
@@ -277,7 +286,7 @@ export function LicenseTable({
                       {/* Billed Cycle */}
                       <td className="px-5 py-4">
                         <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          ${Number(lic.costPerCycle).toLocaleString()}
+                          {format(Number(lic.costPerCycle))}
                         </div>
                         <div className="text-[11px] text-slate-400 uppercase tracking-wider font-mono">
                           {lic.billingCycle}

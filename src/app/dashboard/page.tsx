@@ -9,6 +9,7 @@ import {
   WastedSpendChart,
 } from "@/components/dashboard/dashboard-charts";
 import { calculateMonthlyCost, getDaysUntilRenewal, isExpiringSoon } from "@/lib/validations/license";
+import { getCurrency, getRate, formatMoney, DEFAULT_CURRENCY } from "@/lib/currency";
 import {
   Laptop,
   KeyRound,
@@ -39,6 +40,8 @@ export default async function DashboardPage() {
 
   const role = session.user.role;
   const isEmployee = role === "EMPLOYEE";
+  const currency = isEmployee ? DEFAULT_CURRENCY : getCurrency();
+  const rate = getRate();
 
   // =========================================================================
   // 1. EMPLOYEE VIEW: Only assigned assets and license seats
@@ -395,7 +398,7 @@ export default async function DashboardPage() {
               </div>
             </div>
             <p className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              ${totalMonthlySaaS.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {formatMoney(totalMonthlySaaS, currency, { rate })}
             </p>
             <p className="text-xs text-slate-500">
               Amortized across {licenses.length} active subscriptions
@@ -411,7 +414,7 @@ export default async function DashboardPage() {
               </div>
             </div>
             <p className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-              ${totalHardwareCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {formatMoney(totalHardwareCost, currency, { rate })}
             </p>
             <p className="text-xs text-slate-500">
               Cumulative equipment procurement value
@@ -464,7 +467,7 @@ export default async function DashboardPage() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <TrendingDown className="h-4 w-4 text-amber-500" />
-                  Wasted Spend on Inactive Seats ($/mo)
+                  Wasted Spend on Inactive Seats ({currency}/mo)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Seats assigned but inactive (&gt;30 days without login), valued at cost per seat
@@ -473,7 +476,7 @@ export default async function DashboardPage() {
               <div className="text-right">
                 <span className="text-[11px] text-slate-400">Total Wasted:</span>
                 <p className="text-sm font-bold text-amber-600 font-mono">
-                  ${totalWastedSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/mo
+                  {formatMoney(totalWastedSpend, currency, { rate })}/mo
                 </p>
               </div>
             </div>
@@ -526,10 +529,10 @@ export default async function DashboardPage() {
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                          ${Number(lic.costPerCycle).toLocaleString()}
+                          {formatMoney(Number(lic.costPerCycle), currency, { rate })}
                         </div>
                         <div className="text-[10px] text-slate-400 uppercase font-mono">
-                          {lic.billingCycle} (${monthlyCost.toFixed(0)}/mo)
+                          {lic.billingCycle} ({formatMoney(monthlyCost, currency, { rate })}/mo)
                         </div>
                       </div>
 
@@ -561,6 +564,13 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Currency Conversion Disclosure Note (Shown only when INR is active) */}
+        {currency === "INR" && (
+          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400">
+            Amounts shown in INR are converted from USD at 1 USD = {rate.toFixed(2)} INR.
+          </div>
+        )}
       </main>
     </div>
   );

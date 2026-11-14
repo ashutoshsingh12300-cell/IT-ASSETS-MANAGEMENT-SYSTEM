@@ -1,18 +1,28 @@
 "use client";
 
 import { signOut, useSession } from "next-auth/react";
-import { Laptop, LogOut, Shield, UserCheck, Wrench, Layers } from "lucide-react";
+import { Laptop, LogOut } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useCurrency } from "@/providers/currency-provider";
+import { Currency } from "@/lib/currency";
 
 export function Navbar() {
   const { data: session } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
+  const { currency, setCurrency, rate } = useCurrency();
 
   if (!session?.user) return null;
 
   const role = session.user.role;
   const isAdminOrManager = role === "ADMIN" || role === "IT_MANAGER";
+
+  const handleCurrencyChange = async (newCurr: Currency) => {
+    if (newCurr === currency) return;
+    await setCurrency(newCurr);
+    router.refresh();
+  };
 
   const roleBadgeColors = {
     ADMIN: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800",
@@ -81,9 +91,40 @@ export function Navbar() {
           )}
         </div>
 
-        {/* User Info & Actions */}
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col items-end text-right">
+        {/* Currency Switcher & User Actions */}
+        <div className="flex items-center gap-4">
+          {/* Segmented Currency Toggle (Admin and IT Manager only) */}
+          {isAdminOrManager && (
+            <div
+              className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+              title={`Configured Exchange Rate: 1 USD = ${rate.toFixed(2)} INR`}
+            >
+              <button
+                type="button"
+                onClick={() => handleCurrencyChange("USD")}
+                className={`px-2.5 py-1 rounded-md transition-all ${
+                  currency === "USD"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                USD
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCurrencyChange("INR")}
+                className={`px-2.5 py-1 rounded-md transition-all ${
+                  currency === "INR"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                INR
+              </button>
+            </div>
+          )}
+
+          <div className="hidden sm:flex flex-col items-end text-right">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 {session.user.name}

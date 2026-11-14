@@ -12,6 +12,7 @@ import {
   StatusChangeModal,
   DeleteAssetModal,
 } from "@/components/assets/asset-modals";
+import { useCurrency } from "@/providers/currency-provider";
 import {
   ArrowLeft,
   Laptop,
@@ -50,6 +51,7 @@ export function AssetDetailView({
   vendors,
   departments,
 }: AssetDetailViewProps) {
+  const { format } = useCurrency();
   const [copied, setCopied] = useState(false);
 
   // Modals
@@ -254,7 +256,7 @@ export function AssetDetailView({
               <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
                 <span className="text-slate-400">Purchase Cost</span>
                 <p className="text-base font-bold text-slate-900 dark:text-white font-mono">
-                  ${Number(asset.purchaseCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {format(Number(asset.purchaseCost))}
                 </p>
               </div>
 
@@ -302,7 +304,7 @@ export function AssetDetailView({
                     </div>
                     <p className="text-slate-500">{log.description}</p>
                     <div className="flex justify-between text-[11px] text-slate-400 pt-1">
-                      <span>Type: {log.type} {log.cost ? `• Cost: $${Number(log.cost)}` : ""}</span>
+                      <span>Type: {log.type} {log.cost ? `• Cost: ${format(Number(log.cost))}` : ""}</span>
                       <span>Started: {new Date(log.startDate).toLocaleDateString()}</span>
                     </div>
                   </div>

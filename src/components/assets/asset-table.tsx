@@ -15,6 +15,7 @@ import {
 } from "@/components/assets/asset-modals";
 import { AssetQrModal } from "@/components/assets/asset-qr-modal";
 import { CsvColumn } from "@/lib/csv-export";
+import { useCurrency } from "@/providers/currency-provider";
 import {
   Laptop,
   Plus,
@@ -58,6 +59,8 @@ export function AssetTable({
 
   const [isQrModalOpen, setIsQrModalOpen] = React.useState(false);
   const [assetForQr, setAssetForQr] = React.useState<any | null>(null);
+
+  const { currency, format, convert } = useCurrency();
 
   const getStatusBadge = (status: AssetStatus) => {
     switch (status) {
@@ -158,10 +161,10 @@ export function AssetTable({
       },
       {
         accessorKey: "purchaseCost",
-        header: "Cost",
+        header: () => `Cost (${currency})`,
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
-            ${Number(row.original.purchaseCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            {format(Number(row.original.purchaseCost))}
           </span>
         ),
       },
@@ -252,7 +255,7 @@ export function AssetTable({
         },
       },
     ],
-    []
+    [currency, format]
   );
 
   // Faceted Filter Options
@@ -308,11 +311,15 @@ export function AssetTable({
         accessor: (a) =>
           a.purchaseDate ? new Date(a.purchaseDate).toISOString().split("T")[0] : "",
       },
-      { header: "Purchase Cost ($)", accessor: (a) => Number(a.purchaseCost || 0) },
+      {
+        header: `Purchase Cost (${currency})`,
+        accessor: (a) => Math.round(convert(Number(a.purchaseCost || 0)) * 100) / 100,
+      },
+      { header: "Currency", accessor: () => currency },
       { header: "Vendor", accessor: (a) => a.vendor?.name || "" },
       { header: "Notes", accessor: (a) => a.notes || "" },
     ],
-    []
+    [currency, convert]
   );
 
   return (

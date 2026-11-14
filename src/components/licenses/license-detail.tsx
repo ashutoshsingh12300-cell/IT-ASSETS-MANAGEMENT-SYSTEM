@@ -13,6 +13,7 @@ import {
   RevokeSeatModal,
   LicenseFormModal,
 } from "@/components/licenses/license-modals";
+import { useCurrency } from "@/providers/currency-provider";
 import {
   ArrowLeft,
   KeyRound,
@@ -42,6 +43,7 @@ export function LicenseDetail({
   vendors,
   departments,
 }: LicenseDetailProps) {
+  const { format } = useCurrency();
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
   const [seatToRevoke, setSeatToRevoke] = useState<any | null>(null);
@@ -58,6 +60,7 @@ export function LicenseDetail({
     Number(license.costPerCycle),
     license.billingCycle
   );
+  const costPerSeat = totalSeats > 0 ? monthlyCost / totalSeats : 0;
 
   const daysUntil = getDaysUntilRenewal(license.renewalDate);
   const expiring = daysUntil <= 30 && daysUntil >= 0;
@@ -133,8 +136,11 @@ export function LicenseDetail({
               Monthly-Equivalent Spend
             </span>
             <p className="text-xl font-bold text-slate-900 dark:text-white font-mono">
-              ${monthlyCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {format(monthlyCost)}
               <span className="text-xs text-slate-400 font-normal"> / mo</span>
+            </p>
+            <p className="text-[11px] text-slate-400">
+              ≈ {format(costPerSeat)} / seat / mo
             </p>
           </div>
 
@@ -144,7 +150,7 @@ export function LicenseDetail({
               Billed Per Cycle ({license.billingCycle})
             </span>
             <p className="text-xl font-bold text-slate-900 dark:text-white font-mono">
-              ${Number(license.costPerCycle).toLocaleString()}
+              {format(Number(license.costPerCycle))}
             </p>
           </div>
 
