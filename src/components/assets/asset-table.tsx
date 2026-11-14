@@ -1,0 +1,382 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ColumnDef } from "@tanstack/react-table";
+import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
+import { AssetStatus, AssetType } from "@prisma/client";
+import {
+  AssetFormModal,
+  AssignAssetModal,
+  ReturnAssetModal,
+  StatusChangeModal,
+  DeleteAssetModal,
+} from "@/components/assets/asset-modals";
+import { AssetQrModal } from "@/components/assets/asset-qr-modal";
+import { CsvColumn } from "@/lib/csv-export";
+import {
+  Laptop,
+  Plus,
+  UserPlus,
+  RotateCcw,
+  SlidersHorizontal,
+  Pencil,
+  Trash2,
+  QrCode,
+  ExternalLink,
+} from "lucide-react";
+
+interface AssetTableProps {
+  initialAssets: any[];
+  vendors: { id: string; name: string }[];
+  departments: { id: string; name: string }[];
+  users: { id: string; name: string; email: string; departmentName?: string }[];
+}
+
+export function AssetTable({
+  initialAssets,
+  vendors,
+  departments,
+  users,
+}: AssetTableProps) {
+  // Modal States
+  const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
+  const [assetToEdit, setAssetToEdit] = React.useState<any | null>(null);
+
+  const [isAssignModalOpen, setIsAssignModalOpen] = React.useState(false);
+  const [assetToAssign, setAssetToAssign] = React.useState<any | null>(null);
+
+  const [isReturnModalOpen, setIsReturnModalOpen] = React.useState(false);
+  const [assetToReturn, setAssetToReturn] = React.useState<any | null>(null);
+
+  const [isStatusModalOpen, setIsStatusModalOpen] = React.useState(false);
+  const [assetForStatus, setAssetForStatus] = React.useState<any | null>(null);
+
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = React.useState(false);
+  const [assetToDelete, setAssetToDelete] = React.useState<any | null>(null);
+
+  const [isQrModalOpen, setIsQrModalOpen] = React.useState(false);
+  const [assetForQr, setAssetForQr] = React.useState<any | null>(null);
+
+  const getStatusBadge = (status: AssetStatus) => {
+    switch (status) {
+      case AssetStatus.ASSIGNED:
+        return <Badge variant="success">ASSIGNED</Badge>;
+      case AssetStatus.IN_STORAGE:
+        return <Badge variant="info">IN STORAGE</Badge>;
+      case AssetStatus.IN_MAINTENANCE:
+        return <Badge variant="warning">IN MAINTENANCE</Badge>;
+      case AssetStatus.RETIRED:
+        return <Badge variant="destructive">RETIRED</Badge>;
+      default:
+        return <Badge variant="outline">{status.replace("_", " ")}</Badge>;
+    }
+  };
+
+  // TanStack Column Definitions
+  const columns: ColumnDef<any>[] = React.useMemo(
+    () => [
+      {
+        accessorKey: "assetTag",
+        header: "Asset Tag",
+        cell: ({ row }) => {
+          const asset = row.original;
+          return (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/assets/${asset.assetTag}`}
+                className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-900 hover:underline inline-flex items-center gap-1"
+              >
+                <span>{asset.assetTag}</span>
+                <ExternalLink className="h-3 w-3 opacity-50" />
+              </Link>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "model",
+        header: "Device / Model",
+        cell: ({ row }) => {
+          const asset = row.original;
+          return (
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-white line-clamp-1">
+                {asset.model}
+              </div>
+              <div className="text-[11px] text-slate-400 font-mono">
+                S/N: {asset.serialNumber} • {asset.type}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "type",
+        header: "Type",
+        cell: ({ row }) => (
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            {row.original.type}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => getStatusBadge(row.original.status),
+      },
+      {
+        id: "assignedTo",
+        accessorFn: (row) => row.assignedTo?.name || "In Storage",
+        header: "Assigned User",
+        cell: ({ row }) => {
+          const assignedTo = row.original.assignedTo;
+          return assignedTo ? (
+            <div>
+              <div className="font-medium text-slate-800 dark:text-slate-200">
+                {assignedTo.name}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {assignedTo.email}
+              </div>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-400 italic">In Storage</span>
+          );
+        },
+      },
+      {
+        id: "department",
+        accessorFn: (row) => row.department?.name || "Corporate",
+        header: "Department",
+        cell: ({ row }) => (
+          <span className="text-xs text-slate-600 dark:text-slate-400">
+            {row.original.department?.name || "Corporate"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "purchaseCost",
+        header: "Cost",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+            ${Number(row.original.purchaseCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="text-right block">Actions</span>,
+        cell: ({ row }) => {
+          const asset = row.original;
+          return (
+            <div className="flex items-center justify-end gap-1">
+              {/* QR Code Button */}
+              <button
+                title="View Asset QR & Print Label"
+                onClick={() => {
+                  setAssetForQr(asset);
+                  setIsQrModalOpen(true);
+                }}
+                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
+              >
+                <QrCode className="h-4 w-4" />
+              </button>
+
+              {/* Assign Action */}
+              {asset.status !== AssetStatus.ASSIGNED && (
+                <button
+                  title="Assign to Employee"
+                  onClick={() => {
+                    setAssetToAssign(asset);
+                    setIsAssignModalOpen(true);
+                  }}
+                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-md transition-colors"
+                >
+                  <UserPlus className="h-4 w-4" />
+                </button>
+              )}
+
+              {/* Return Action */}
+              {asset.status === AssetStatus.ASSIGNED && (
+                <button
+                  title="Return to Storage"
+                  onClick={() => {
+                    setAssetToReturn(asset);
+                    setIsReturnModalOpen(true);
+                  }}
+                  className="p-1.5 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-md transition-colors"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              )}
+
+              {/* Change Status Action */}
+              <button
+                title="Change Lifecycle Status"
+                onClick={() => {
+                  setAssetForStatus(asset);
+                  setIsStatusModalOpen(true);
+                }}
+                className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-md transition-colors"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+
+              {/* Edit Action */}
+              <button
+                title="Edit Asset"
+                onClick={() => {
+                  setAssetToEdit(asset);
+                  setIsFormModalOpen(true);
+                }}
+                className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+
+              {/* Delete Action */}
+              <button
+                title="Delete Asset"
+                onClick={() => {
+                  setAssetToDelete(asset);
+                  setIsDeleteModalOpen(true);
+                }}
+                className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-md transition-colors"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          );
+        },
+      },
+    ],
+    []
+  );
+
+  // Faceted Filter Options
+  const filterOptions = React.useMemo(
+    () => [
+      {
+        columnId: "status",
+        label: "Status",
+        options: Object.values(AssetStatus).map((s) => ({
+          label: s.replace("_", " "),
+          value: s,
+        })),
+      },
+      {
+        columnId: "type",
+        label: "Type",
+        options: Object.values(AssetType).map((t) => ({
+          label: t,
+          value: t,
+        })),
+      },
+      {
+        columnId: "department",
+        label: "Department",
+        options: departments.map((d) => ({
+          label: d.name,
+          value: d.name,
+        })),
+      },
+    ],
+    [departments]
+  );
+
+  // CSV Export Column Definitions for filtered rows
+  const assetCsvColumns: CsvColumn<any>[] = React.useMemo(
+    () => [
+      { header: "Asset Tag", accessor: (a) => a.assetTag },
+      { header: "Model", accessor: (a) => a.model },
+      { header: "Type", accessor: (a) => a.type },
+      { header: "Status", accessor: (a) => a.status },
+      { header: "Serial Number", accessor: (a) => a.serialNumber || "" },
+      { header: "Department", accessor: (a) => a.department?.name || "Unassigned" },
+      { header: "Assigned To Name", accessor: (a) => a.assignedTo?.name || "Unassigned" },
+      { header: "Assigned To Email", accessor: (a) => a.assignedTo?.email || "" },
+      {
+        header: "Assigned Date",
+        accessor: (a) =>
+          a.assignedDate ? new Date(a.assignedDate).toISOString().split("T")[0] : "",
+      },
+      { header: "Location", accessor: (a) => a.location || "" },
+      {
+        header: "Purchase Date",
+        accessor: (a) =>
+          a.purchaseDate ? new Date(a.purchaseDate).toISOString().split("T")[0] : "",
+      },
+      { header: "Purchase Cost ($)", accessor: (a) => Number(a.purchaseCost || 0) },
+      { header: "Vendor", accessor: (a) => a.vendor?.name || "" },
+      { header: "Notes", accessor: (a) => a.notes || "" },
+    ],
+    []
+  );
+
+  return (
+    <div className="space-y-4">
+      <DataTable
+        columns={columns}
+        data={initialAssets}
+        searchPlaceholder="Search by tag, model, serial, employee, department..."
+        filterOptions={filterOptions}
+        exportCsvFileName="it-hardware-assets"
+        csvColumns={assetCsvColumns}
+        extraHeaderActions={
+          <button
+            onClick={() => {
+              setAssetToEdit(null);
+              setIsFormModalOpen(true);
+            }}
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Asset</span>
+          </button>
+        }
+      />
+
+      {/* Modals */}
+      <AssetQrModal
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        asset={assetForQr}
+      />
+
+      <AssetFormModal
+        isOpen={isFormModalOpen}
+        onClose={() => setIsFormModalOpen(false)}
+        assetToEdit={assetToEdit}
+        vendors={vendors}
+        departments={departments}
+      />
+
+      <AssignAssetModal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        asset={assetToAssign}
+        users={users}
+      />
+
+      <ReturnAssetModal
+        isOpen={isReturnModalOpen}
+        onClose={() => setIsReturnModalOpen(false)}
+        asset={assetToReturn}
+      />
+
+      <StatusChangeModal
+        isOpen={isStatusModalOpen}
+        onClose={() => setIsStatusModalOpen(false)}
+        asset={assetForStatus}
+      />
+
+      <DeleteAssetModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        asset={assetToDelete}
+      />
+    </div>
+  );
+}

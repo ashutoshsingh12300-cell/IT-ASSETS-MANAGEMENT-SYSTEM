@@ -1,0 +1,113 @@
+"use client";
+
+import { signOut, useSession } from "next-auth/react";
+import { Laptop, LogOut, Shield, UserCheck, Wrench, Layers } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export function Navbar() {
+  const { data: session } = useSession();
+  const pathname = usePathname();
+
+  if (!session?.user) return null;
+
+  const role = session.user.role;
+  const isAdminOrManager = role === "ADMIN" || role === "IT_MANAGER";
+
+  const roleBadgeColors = {
+    ADMIN: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800",
+    IT_MANAGER: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800",
+    EMPLOYEE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+  }[role] || "bg-slate-500/10 text-slate-700 border-slate-200";
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        {/* Brand */}
+        <div className="flex items-center gap-8">
+          <Link href="/dashboard" className="flex items-center gap-2.5 font-bold text-slate-900 dark:text-white">
+            <div className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+              <Laptop className="h-5 w-5" />
+            </div>
+            <span className="hidden sm:inline-block tracking-tight text-base font-bold">
+              IT Asset &amp; License Hub
+            </span>
+          </Link>
+
+          {/* Navigation Links for Admin / IT Manager */}
+          {isAdminOrManager && (
+            <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
+              <Link
+                href="/dashboard"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname === "/dashboard"
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/assets"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname.startsWith("/assets")
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Hardware Assets
+              </Link>
+              <Link
+                href="/licenses"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname.startsWith("/licenses")
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                SaaS Licenses
+              </Link>
+              <Link
+                href="/users"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname.startsWith("/users")
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Employees &amp; Offboarding
+              </Link>
+            </nav>
+          )}
+        </div>
+
+        {/* User Info & Actions */}
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col items-end text-right">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                {session.user.name}
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${roleBadgeColors}`}
+              >
+                {role.replace("_", " ")}
+              </span>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {session.user.email}
+            </span>
+          </div>
+
+          <button
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            title="Sign out"
+            className="p-2 rounded-lg text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

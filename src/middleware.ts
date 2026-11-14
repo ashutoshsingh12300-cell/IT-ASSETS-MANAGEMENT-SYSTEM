@@ -1,0 +1,68 @@
+import { withAuth } from "next-auth/middleware";
+import { NextResponse } from "next/server";
+
+export default withAuth(
+  function middleware(req) {
+    const token = req.nextauth.token;
+    const pathname = req.nextUrl.pathname;
+    const role = token?.role;
+
+    // Admin-only routes
+    if (pathname.startsWith("/admin") && role !== "ADMIN") {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+
+    // Assets management list page is restricted to Admin and IT Manager.
+    // /assets/[assetTag] is open to authenticated users (page enforces custody scope).
+    if (pathname === "/assets" && role !== "ADMIN" && role !== "IT_MANAGER") {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+
+    // IT Manager and Admin-only routes
+    if (
+      (pathname.startsWith("/licenses") ||
+        pathname.startsWith("/maintenance") ||
+        pathname.startsWith("/users")) &&
+      role !== "ADMIN" &&
+      role !== "IT_MANAGER"
+    ) {
+      // Employees are redirected to their personalized dashboard
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+
+    return NextResponse.next();
+  },
+  {
+    callbacks: {
+      authorized: ({ token, req }) => {
+        const pathname = req.nextUrl.pathname;
+        // Public paths
+        if (
+          pathname === "/login" ||
+          pathname.startsWith("/api/auth") ||
+          pathname.startsWith("/_next") ||
+          pathname === "/favicon.ico"
+        ) {
+          return true;
+        }
+        // Protected paths require valid session token
+        return !!token;
+      },
+    },
+    pages: {
+      signIn: "/login",
+    },
+  }
+);
+
+export const config = {
+  matcher: [
+    "/dashboard/:path*",
+    "/assets/:path*",
+    "/licenses/:path*",
+    "/users/:path*",
+    "/maintenance/:path*",
+    "/admin/:path*",
+    "/login",
+  ],
+};
