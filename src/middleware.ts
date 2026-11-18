@@ -45,8 +45,8 @@ export default withAuth(
         ) {
           return true;
         }
-        // Protected paths require valid session token
-        return !!token;
+        // Protected paths require valid session token with id
+        return !!token?.id;
       },
     },
     pages: {
@@ -61,6 +61,7 @@ export const config = {
     "/assets/:path*",
     "/licenses/:path*",
     "/users/:path*",
+    "/account/:path*",
     "/maintenance/:path*",
     "/admin/:path*",
     "/login",

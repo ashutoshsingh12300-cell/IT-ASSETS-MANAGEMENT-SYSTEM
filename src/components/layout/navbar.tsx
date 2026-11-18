@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut, useSession } from "next-auth/react";
-import { Laptop, LogOut } from "lucide-react";
+import { Laptop, LogOut, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrency } from "@/providers/currency-provider";
@@ -139,6 +139,19 @@ export function Navbar() {
               {session.user.email}
             </span>
           </div>
+
+          <Link
+            href="/account/password"
+            title="Account Settings & Password"
+            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              pathname.startsWith("/account")
+                ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800"
+                : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>Account</span>
+          </Link>
 
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}

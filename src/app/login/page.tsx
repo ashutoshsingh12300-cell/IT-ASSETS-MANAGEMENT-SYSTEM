@@ -10,8 +10,9 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
-  const [email, setEmail] = useState("admin@company.com");
-  const [password, setPassword] = useState("Admin123!");
+  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  const [email, setEmail] = useState(isDemoMode ? "admin@company.com" : "");
+  const [password, setPassword] = useState(isDemoMode ? "Admin123!" : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,43 +97,45 @@ function LoginForm() {
           </p>
         </div>
 
-        {/* Demo Account Quick-Fill Pills */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              Quick-Fill Demo Credentials (Demo Only)
-            </span>
-            <span>Click to select</span>
-          </div>
+        {/* Demo Account Quick-Fill Pills (Only rendered when NEXT_PUBLIC_DEMO_MODE is true) */}
+        {isDemoMode && (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                Quick-Fill Demo Credentials (Demo Only)
+              </span>
+              <span>Click to select</span>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {demoAccounts.map((acc) => {
-              const Icon = acc.icon;
-              const isSelected = email === acc.email;
-              return (
-                <button
-                  key={acc.role}
-                  type="button"
-                  onClick={() => handleQuickFill(acc.email, acc.password)}
-                  className={`flex flex-col items-start p-3 rounded-lg border text-left transition-all ${
-                    isSelected
-                      ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 ring-1 ring-blue-600"
-                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 w-full">
-                    <Icon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{acc.role}</span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
-                    {acc.email}
-                  </span>
-                </button>
-              );
-            })}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {demoAccounts.map((acc) => {
+                const Icon = acc.icon;
+                const isSelected = email === acc.email;
+                return (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => handleQuickFill(acc.email, acc.password)}
+                    className={`flex flex-col items-start p-3 rounded-lg border text-left transition-all ${
+                      isSelected
+                        ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 ring-1 ring-blue-600"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 w-full">
+                      <Icon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{acc.role}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                      {acc.email}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Sign In Form */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">

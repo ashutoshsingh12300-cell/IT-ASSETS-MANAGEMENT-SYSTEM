@@ -1,22 +1,9 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-
-async function requireAuthorizedUser() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    throw new Error("Unauthorized: Please sign in");
-  }
-  const role = session.user.role;
-  if (role !== "ADMIN" && role !== "IT_MANAGER") {
-    throw new Error("Forbidden: Admin or IT Manager role required");
-  }
-  return session.user;
-}
+import { requireRole } from "@/lib/authz";
 
 /**
  * Deactivates an employee in one atomic transaction:
@@ -28,17 +15,20 @@ export async function deactivateAndOffboardEmployee(
   userId: string,
   offboardingNotes?: string
 ) {
-  const actor = await requireAuthorizedUser();
-
-  // Safety Guard: Cannot deactivate self
-  if (userId === actor.id) {
-    return {
-      success: false,
-      error: "Safety Guard: You cannot deactivate or offboard your own account.",
-    };
-  }
-
   try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    // Safety Guard: Cannot deactivate self
+    if (userId === actor.id) {
+      return {
+        success: false,
+        error: "Safety Guard: You cannot deactivate or offboard your own account.",
+      };
+    }
     const result = await prisma.$transaction(
       async (tx) => {
         // 1. Fetch user with assigned hardware and license seats

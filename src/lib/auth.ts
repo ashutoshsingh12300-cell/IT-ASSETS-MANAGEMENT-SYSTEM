@@ -8,6 +8,43 @@ if (!process.env.NEXTAUTH_SECRET) {
   throw new Error("NEXTAUTH_SECRET environment variable is missing.");
 }
 
+// In-memory rate limiting: 5 failed attempts per email per 15 minutes
+type RateLimitRecord = {
+  count: number;
+  firstAttemptAt: number;
+};
+
+const loginAttempts = new Map<string, RateLimitRecord>();
+const MAX_FAILED_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+function isRateLimited(email: string): boolean {
+  const record = loginAttempts.get(email);
+  if (!record) return false;
+
+  const now = Date.now();
+  if (now - record.firstAttemptAt > RATE_LIMIT_WINDOW_MS) {
+    loginAttempts.delete(email);
+    return false;
+  }
+
+  return record.count >= MAX_FAILED_ATTEMPTS;
+}
+
+function recordFailedLogin(email: string) {
+  const now = Date.now();
+  const record = loginAttempts.get(email);
+  if (!record || now - record.firstAttemptAt > RATE_LIMIT_WINDOW_MS) {
+    loginAttempts.set(email, { count: 1, firstAttemptAt: now });
+  } else {
+    record.count += 1;
+  }
+}
+
+function clearFailedLogins(email: string) {
+  loginAttempts.delete(email);
+}
+
 export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
@@ -28,23 +65,35 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Invalid email or password");
         }
 
+        const normalizedEmail = credentials.email.trim().toLowerCase();
+
+        if (isRateLimited(normalizedEmail)) {
+          throw new Error("Too many failed login attempts. Please try again in 15 minutes.");
+        }
+
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email.trim().toLowerCase() },
+          where: { email: normalizedEmail },
           include: { department: true },
         });
 
         if (!user || !user.passwordHash) {
+          recordFailedLogin(normalizedEmail);
           throw new Error("Invalid email or password");
         }
 
         if (!user.isActive) {
+          recordFailedLogin(normalizedEmail);
           throw new Error("Account is deactivated. Please contact your IT administrator.");
         }
 
         const isValidPassword = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!isValidPassword) {
+          recordFailedLogin(normalizedEmail);
           throw new Error("Invalid email or password");
         }
+
+        // Reset rate limit counter on successful authentication
+        clearFailedLogins(normalizedEmail);
 
         return {
           id: user.id,
@@ -62,10 +111,45 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = user.role as UserRole;
         token.departmentId = user.departmentId;
+        token.checkedAt = Date.now();
+        return token;
       }
+
+      // If token has no id, user was already cleared/invalidated
+      if (!token?.id) {
+        return {} as any;
+      }
+
+      // Re-check isActive and role from the database at most every 60 seconds
+      const now = Date.now();
+      const lastChecked = token.checkedAt || 0;
+      if (now - lastChecked >= 60 * 1000) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id },
+            select: { id: true, role: true, isActive: true, departmentId: true },
+          });
+
+          // If the user is inactive or deleted, clear the token so the next request redirects to /login
+          if (!dbUser || !dbUser.isActive) {
+            return {} as any;
+          }
+
+          // If the role changed, update it
+          token.role = dbUser.role;
+          token.departmentId = dbUser.departmentId;
+          token.checkedAt = now;
+        } catch (error) {
+          console.error("Error refreshing user in jwt callback:", error);
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
+      if (!token?.id) {
+        return {} as any;
+      }
       if (token && session.user) {
         session.user.id = token.id;
         session.user.role = token.role as UserRole;

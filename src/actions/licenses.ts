@@ -1,31 +1,22 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   licenseFormSchema,
   LicenseFormValues,
   assignSeatSchema,
 } from "@/lib/validations/license";
-import { AuditAction, LicenseStatus, Prisma, SeatStatus } from "@prisma/client";
+import { AuditAction, LicenseStatus, Prisma, SeatStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-
-async function requireAuthorizedUser() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    throw new Error("Unauthorized: Please sign in");
-  }
-  const role = session.user.role;
-  if (role !== "ADMIN" && role !== "IT_MANAGER") {
-    throw new Error("Forbidden: Admin or IT Manager role required");
-  }
-  return session.user;
-}
+import { requireRole } from "@/lib/authz";
 
 export async function createLicense(data: LicenseFormValues) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
     const validated = licenseFormSchema.parse(data);
 
     const license = await prisma.saaSLicense.create({
@@ -68,7 +59,11 @@ export async function createLicense(data: LicenseFormValues) {
 
 export async function updateLicense(id: string, data: LicenseFormValues) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
     const validated = licenseFormSchema.parse(data);
 
     const oldLicense = await prisma.saaSLicense.findUnique({
@@ -133,30 +128,38 @@ export async function updateLicense(id: string, data: LicenseFormValues) {
 }
 
 export async function deleteLicense(id: string) {
-  const actor = await requireAuthorizedUser();
+  try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
-  const license = await prisma.saaSLicense.findUnique({ where: { id } });
-  if (!license) {
-    return { success: false, error: "License not found" };
+    const license = await prisma.saaSLicense.findUnique({ where: { id } });
+    if (!license) {
+      return { success: false, error: "License not found" };
+    }
+
+    // Delete all associated seats first
+    await prisma.licenseSeat.deleteMany({ where: { licenseId: id } });
+    await prisma.saaSLicense.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: AuditAction.DELETE,
+        entityType: "SaaSLicense",
+        entityId: id,
+        details: { name: license.name },
+      },
+    });
+
+    revalidatePath("/licenses");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message || "Failed to delete license" };
   }
-
-  // Delete all associated seats first
-  await prisma.licenseSeat.deleteMany({ where: { licenseId: id } });
-  await prisma.saaSLicense.delete({ where: { id } });
-
-  await prisma.auditLog.create({
-    data: {
-      actorId: actor.id,
-      action: AuditAction.DELETE,
-      entityType: "SaaSLicense",
-      entityId: id,
-      details: { name: license.name },
-    },
-  });
-
-  revalidatePath("/licenses");
-  revalidatePath("/dashboard");
-  return { success: true };
 }
 
 /**
@@ -165,9 +168,12 @@ export async function deleteLicense(id: string) {
  * Writes an AuditLog row on assign.
  */
 export async function assignSeat(licenseId: string, userId: string, notes?: string) {
-  const actor = await requireAuthorizedUser();
-
   try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
     const result = await prisma.$transaction(
       async (tx) => {
         // 1. Fetch license and currently active seats
@@ -289,9 +295,12 @@ export async function assignSeat(licenseId: string, userId: string, notes?: stri
  * Deletes the junction row and writes an AuditLog row on revoke.
  */
 export async function revokeSeat(seatId: string, notes?: string) {
-  const actor = await requireAuthorizedUser();
-
   try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
     const result = await prisma.$transaction(
       async (tx) => {
         const seat = await tx.licenseSeat.findUnique({

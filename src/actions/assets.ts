@@ -1,24 +1,11 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assetFormSchema, AssetFormValues } from "@/lib/validations/asset";
-import { AssetStatus, AuditAction } from "@prisma/client";
+import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-
-async function requireAuthorizedUser() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    throw new Error("Unauthorized: Please sign in");
-  }
-  const role = session.user.role;
-  if (role !== "ADMIN" && role !== "IT_MANAGER") {
-    throw new Error("Forbidden: Admin or IT Manager role required");
-  }
-  return session.user;
-}
+import { requireRole } from "@/lib/authz";
 
 export type ActionSuccess<T = any> = { success: true; data: T };
 export type ActionError = { success: false; error: string };
@@ -34,7 +21,11 @@ function handleActionError(error: any): ActionError {
 
 export async function createAsset(data: AssetFormValues) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     // Validate with Zod
     const validated = assetFormSchema.parse(data);
@@ -107,7 +98,11 @@ export async function createAsset(data: AssetFormValues) {
 
 export async function updateAsset(id: string, data: AssetFormValues) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     const validated = assetFormSchema.parse(data);
 
@@ -184,7 +179,11 @@ export async function updateAsset(id: string, data: AssetFormValues) {
 
 export async function deleteAsset(id: string): Promise<{ success: true } | ActionError> {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     const asset = await prisma.hardwareAsset.findUnique({ where: { id } });
     if (!asset) {
@@ -221,7 +220,11 @@ export async function deleteAsset(id: string): Promise<{ success: true } | Actio
 
 export async function assignAsset(assetId: string, userId: string, notes?: string) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     const asset = await prisma.hardwareAsset.findUnique({ where: { id: assetId } });
     if (!asset) {
@@ -305,7 +308,11 @@ export async function assignAsset(assetId: string, userId: string, notes?: strin
 
 export async function returnAsset(assetId: string, notes?: string) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     const asset = await prisma.hardwareAsset.findUnique({
       where: { id: assetId },
@@ -358,7 +365,11 @@ export async function returnAsset(assetId: string, notes?: string) {
 
 export async function changeAssetStatus(assetId: string, newStatus: AssetStatus, notes?: string) {
   try {
-    const actor = await requireAuthorizedUser();
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
 
     const asset = await prisma.hardwareAsset.findUnique({ where: { id: assetId } });
     if (!asset) {

@@ -92,6 +92,7 @@ model User {
   jobTitle      String?
   role          UserRole  @default(EMPLOYEE)
   isActive      Boolean   @default(true)
+  mustChangePassword Boolean @default(false)
   
   // Department Relation
   departmentId  String?
