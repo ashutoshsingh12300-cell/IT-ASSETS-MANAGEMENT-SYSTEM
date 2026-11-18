@@ -295,7 +295,7 @@ export function UserTable({ users, departments }: UserTableProps) {
                             <ArrowRight className="h-3 w-3" />
                           </Link>
 
-                          {hasCustody && (
+                          {hasCustody && u.isActive && (
                             <button
                               onClick={() => setOffboardTargetUser(u)}
                               title="Deactivate and Reclaim All Assets"
@@ -325,6 +325,7 @@ export function UserTable({ users, departments }: UserTableProps) {
             id: offboardTargetUser.id,
             name: offboardTargetUser.name,
             email: offboardTargetUser.email,
+            isActive: offboardTargetUser.isActive,
             jobTitle: offboardTargetUser.jobTitle,
             department: offboardTargetUser.department,
           }}

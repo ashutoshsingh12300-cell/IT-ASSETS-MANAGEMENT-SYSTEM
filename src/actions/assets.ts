@@ -38,59 +38,63 @@ export async function createAsset(data: AssetFormValues) {
       };
     }
 
-    // Check unique constraints
-    const existingTag = await prisma.hardwareAsset.findUnique({
-      where: { assetTag: validated.assetTag },
-    });
-    if (existingTag) {
-      return { success: false, error: `Asset Tag "${validated.assetTag}" already exists.` };
-    }
+    const createdAsset = await prisma.$transaction(async (tx) => {
+      // Check unique constraints
+      const existingTag = await tx.hardwareAsset.findUnique({
+        where: { assetTag: validated.assetTag },
+      });
+      if (existingTag) {
+        throw new Error(`Asset Tag "${validated.assetTag}" already exists.`);
+      }
 
-    const existingSerial = await prisma.hardwareAsset.findUnique({
-      where: { serialNumber: validated.serialNumber },
-    });
-    if (existingSerial) {
-      return { success: false, error: `Serial Number "${validated.serialNumber}" already exists.` };
-    }
+      const existingSerial = await tx.hardwareAsset.findUnique({
+        where: { serialNumber: validated.serialNumber },
+      });
+      if (existingSerial) {
+        throw new Error(`Serial Number "${validated.serialNumber}" already exists.`);
+      }
 
-    // Create asset
-    const asset = await prisma.hardwareAsset.create({
-      data: {
-        assetTag: validated.assetTag,
-        serialNumber: validated.serialNumber,
-        model: validated.model,
-        type: validated.type,
-        status: validated.status,
-        purchaseCost: validated.purchaseCost,
-        purchaseDate: new Date(validated.purchaseDate),
-        warrantyExpires: validated.warrantyExpires ? new Date(validated.warrantyExpires) : null,
-        location: validated.location,
-        vendorId: validated.vendorId || null,
-        departmentId: validated.departmentId || null,
-        notes: validated.notes || null,
-      },
-    });
-
-    // Write AuditLog row
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.CREATE,
-        entityType: "HardwareAsset",
-        entityId: asset.id,
-        details: {
-          assetTag: asset.assetTag,
-          model: asset.model,
-          serialNumber: asset.serialNumber,
-          status: asset.status,
-          cost: String(asset.purchaseCost),
+      // Create asset
+      const asset = await tx.hardwareAsset.create({
+        data: {
+          assetTag: validated.assetTag,
+          serialNumber: validated.serialNumber,
+          model: validated.model,
+          type: validated.type,
+          status: validated.status,
+          purchaseCost: validated.purchaseCost,
+          purchaseDate: new Date(validated.purchaseDate),
+          warrantyExpires: validated.warrantyExpires ? new Date(validated.warrantyExpires) : null,
+          location: validated.location,
+          vendorId: validated.vendorId || null,
+          departmentId: validated.departmentId || null,
+          notes: validated.notes || null,
         },
-      },
+      });
+
+      // Write AuditLog row
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.CREATE,
+          entityType: "HardwareAsset",
+          entityId: asset.id,
+          details: {
+            assetTag: asset.assetTag,
+            model: asset.model,
+            serialNumber: asset.serialNumber,
+            status: asset.status,
+            cost: String(asset.purchaseCost),
+          },
+        },
+      });
+
+      return asset;
     });
 
     revalidatePath("/assets");
     revalidatePath("/dashboard");
-    return { success: true, data: asset };
+    return { success: true, data: createdAsset };
   } catch (error: any) {
     return handleActionError(error);
   }
@@ -106,67 +110,78 @@ export async function updateAsset(id: string, data: AssetFormValues) {
 
     const validated = assetFormSchema.parse(data);
 
-    // Verify unique constraints on change
-    const existingTag = await prisma.hardwareAsset.findFirst({
-      where: { assetTag: validated.assetTag, NOT: { id } },
-    });
-    if (existingTag) {
-      return { success: false, error: `Asset Tag "${validated.assetTag}" is already used by another asset.` };
-    }
+    const updatedAsset = await prisma.$transaction(async (tx) => {
+      // Verify unique constraints on change
+      const existingTag = await tx.hardwareAsset.findFirst({
+        where: { assetTag: validated.assetTag, NOT: { id } },
+      });
+      if (existingTag) {
+        throw new Error(`Asset Tag "${validated.assetTag}" is already used by another asset.`);
+      }
 
-    const existingSerial = await prisma.hardwareAsset.findFirst({
-      where: { serialNumber: validated.serialNumber, NOT: { id } },
-    });
-    if (existingSerial) {
-      return { success: false, error: `Serial Number "${validated.serialNumber}" is already used by another asset.` };
-    }
+      const existingSerial = await tx.hardwareAsset.findFirst({
+        where: { serialNumber: validated.serialNumber, NOT: { id } },
+      });
+      if (existingSerial) {
+        throw new Error(`Serial Number "${validated.serialNumber}" is already used by another asset.`);
+      }
 
-    const oldAsset = await prisma.hardwareAsset.findUnique({ where: { id } });
-    if (!oldAsset) {
-      return { success: false, error: "Asset not found" };
-    }
+      const oldAsset = await tx.hardwareAsset.findUnique({ where: { id } });
+      if (!oldAsset) {
+        throw new Error("Asset not found");
+      }
 
-    // Guard: Cannot set status to ASSIGNED if there is no assignee
-    if (validated.status === AssetStatus.ASSIGNED && !oldAsset.assignedToId) {
-      return {
-        success: false,
-        error: "Cannot change status to ASSIGNED directly. Please use the Assign action to assign this asset to an employee.",
-      };
-    }
+      // Guard: Cannot set status to ASSIGNED if there is no assignee
+      if (validated.status === AssetStatus.ASSIGNED && !oldAsset.assignedToId) {
+        throw new Error(
+          "Cannot change status to ASSIGNED directly without an assignee. Please use the Assign action to assign this asset to an employee."
+        );
+      }
 
-    const updatedAsset = await prisma.hardwareAsset.update({
-      where: { id },
-      data: {
-        assetTag: validated.assetTag,
-        serialNumber: validated.serialNumber,
-        model: validated.model,
-        type: validated.type,
-        status: validated.status,
-        purchaseCost: validated.purchaseCost,
-        purchaseDate: new Date(validated.purchaseDate),
-        warrantyExpires: validated.warrantyExpires ? new Date(validated.warrantyExpires) : null,
-        location: validated.location,
-        vendorId: validated.vendorId || null,
-        departmentId: validated.departmentId || null,
-        notes: validated.notes || null,
-      },
-    });
+      // Apply the same assignee-clearing rule as changeAssetStatus:
+      // moving to IN_STORAGE, RETIRED or DISPOSED clears assignedToId and assignedDate
+      const shouldClearAssignee = (
+        [AssetStatus.IN_STORAGE, AssetStatus.RETIRED, AssetStatus.DISPOSED] as AssetStatus[]
+      ).includes(validated.status);
 
-    // Write AuditLog row
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.UPDATE,
-        entityType: "HardwareAsset",
-        entityId: id,
-        details: {
-          assetTag: updatedAsset.assetTag,
-          oldStatus: oldAsset.status,
-          newStatus: updatedAsset.status,
-          oldModel: oldAsset.model,
-          newModel: updatedAsset.model,
+      const updated = await tx.hardwareAsset.update({
+        where: { id },
+        data: {
+          assetTag: validated.assetTag,
+          serialNumber: validated.serialNumber,
+          model: validated.model,
+          type: validated.type,
+          status: validated.status,
+          purchaseCost: validated.purchaseCost,
+          purchaseDate: new Date(validated.purchaseDate),
+          warrantyExpires: validated.warrantyExpires ? new Date(validated.warrantyExpires) : null,
+          location: validated.location,
+          vendorId: validated.vendorId || null,
+          departmentId: validated.departmentId || null,
+          notes: validated.notes || null,
+          assignedToId: shouldClearAssignee ? null : oldAsset.assignedToId,
+          assignedDate: shouldClearAssignee ? null : oldAsset.assignedDate,
         },
-      },
+      });
+
+      // Write AuditLog row inside transaction
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.UPDATE,
+          entityType: "HardwareAsset",
+          entityId: id,
+          details: {
+            assetTag: updated.assetTag,
+            oldStatus: oldAsset.status,
+            newStatus: updated.status,
+            oldModel: oldAsset.model,
+            newModel: updated.model,
+          },
+        },
+      });
+
+      return updated;
     });
 
     revalidatePath("/assets");
@@ -185,29 +200,38 @@ export async function deleteAsset(id: string): Promise<{ success: true } | Actio
     }
     const actor = auth.user;
 
-    const asset = await prisma.hardwareAsset.findUnique({ where: { id } });
-    if (!asset) {
-      return { success: false, error: "Asset not found" };
-    }
+    await prisma.$transaction(async (tx) => {
+      const asset = await tx.hardwareAsset.findUnique({ where: { id } });
+      if (!asset) {
+        throw new Error("Asset not found");
+      }
 
-    // Delete associated maintenance logs first
-    await prisma.maintenanceLog.deleteMany({ where: { assetId: id } });
+      // Guard: Block deleting an asset that is ASSIGNED
+      if (asset.status === AssetStatus.ASSIGNED || asset.assignedToId) {
+        throw new Error(
+          "Cannot delete an asset that is currently assigned to an employee. Please return the asset to storage before deleting."
+        );
+      }
 
-    await prisma.hardwareAsset.delete({ where: { id } });
+      // Delete associated maintenance logs first
+      await tx.maintenanceLog.deleteMany({ where: { assetId: id } });
 
-    // Write AuditLog row
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.DELETE,
-        entityType: "HardwareAsset",
-        entityId: id,
-        details: {
-          assetTag: asset.assetTag,
-          model: asset.model,
-          serialNumber: asset.serialNumber,
+      await tx.hardwareAsset.delete({ where: { id } });
+
+      // Write AuditLog row
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.DELETE,
+          entityType: "HardwareAsset",
+          entityId: id,
+          details: {
+            assetTag: asset.assetTag,
+            model: asset.model,
+            serialNumber: asset.serialNumber,
+          },
         },
-      },
+      });
     });
 
     revalidatePath("/assets");
@@ -226,81 +250,94 @@ export async function assignAsset(assetId: string, userId: string, notes?: strin
     }
     const actor = auth.user;
 
-    const asset = await prisma.hardwareAsset.findUnique({ where: { id: assetId } });
-    if (!asset) {
-      return { success: false, error: "Asset not found" };
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Guard: Check target user
+      const targetUser = await tx.user.findUnique({ where: { id: userId } });
+      if (!targetUser) {
+        throw new Error("Target employee not found");
+      }
 
-    // Guard: Reject if asset status is RETIRED, DISPOSED, IN_MAINTENANCE or MISSING
-    const unassignableStatuses: AssetStatus[] = [
-      AssetStatus.RETIRED,
-      AssetStatus.DISPOSED,
-      AssetStatus.IN_MAINTENANCE,
-      AssetStatus.MISSING,
-    ];
-    if (unassignableStatuses.includes(asset.status)) {
-      return {
-        success: false,
-        error: `Cannot assign asset: Asset is currently ${asset.status.replace("_", " ")}. Assets in maintenance, retired, disposed, or missing cannot be assigned.`,
-      };
-    }
+      if (!targetUser.isActive) {
+        throw new Error(`Cannot assign asset to "${targetUser.name}": Account is deactivated.`);
+      }
 
-    // Guard: Reject if asset is already ASSIGNED
-    if (asset.status === AssetStatus.ASSIGNED || asset.assignedToId) {
-      return {
-        success: false,
-        error: "Asset is already assigned to an employee. Please return the asset to storage before re-assigning it.",
-      };
-    }
+      // 2. Guard: Check current asset status
+      const asset = await tx.hardwareAsset.findUnique({ where: { id: assetId } });
+      if (!asset) {
+        throw new Error("Asset not found");
+      }
 
-    // Guard: Reject if target user not found or inactive
-    const targetUser = await prisma.user.findUnique({ where: { id: userId } });
-    if (!targetUser) {
-      return { success: false, error: "Target employee not found" };
-    }
+      const unassignableStatuses: AssetStatus[] = [
+        AssetStatus.RETIRED,
+        AssetStatus.DISPOSED,
+        AssetStatus.IN_MAINTENANCE,
+        AssetStatus.MISSING,
+      ];
+      if (unassignableStatuses.includes(asset.status)) {
+        throw new Error(
+          `Cannot assign asset: Asset is currently ${asset.status.replace("_", " ")}. Assets in maintenance, retired, disposed, or missing cannot be assigned.`
+        );
+      }
 
-    if (!targetUser.isActive) {
-      return {
-        success: false,
-        error: `Cannot assign asset to "${targetUser.name}": Account is deactivated.`,
-      };
-    }
+      if (asset.status === AssetStatus.ASSIGNED || asset.assignedToId) {
+        throw new Error(
+          "Asset is already assigned to an employee. Please return the asset to storage before re-assigning it."
+        );
+      }
 
-    const now = new Date();
-    const updatedAsset = await prisma.hardwareAsset.update({
-      where: { id: assetId },
-      data: {
-        assignedToId: userId,
-        assignedDate: now,
-        status: AssetStatus.ASSIGNED,
-        departmentId: targetUser.departmentId || asset.departmentId,
-        location: `Deployed - ${targetUser.name}`,
-        notes: notes ? `${asset.notes ? asset.notes + " | " : ""}${notes}` : asset.notes,
-      },
-    });
+      const now = new Date();
 
-    // Write AuditLog row (ASSIGN)
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.ASSIGN,
-        entityType: "HardwareAsset",
-        entityId: assetId,
-        details: {
-          assetTag: asset.assetTag,
-          model: asset.model,
-          assignedToId: userId,
-          assignedToName: targetUser.name,
-          assignedToEmail: targetUser.email,
-          assignedDate: now.toISOString(),
-          notes: notes || undefined,
+      // 3. Atomic assign using updateMany with optimistic lock on IN_STORAGE and assignedToId null
+      const updateResult = await tx.hardwareAsset.updateMany({
+        where: {
+          id: assetId,
+          status: AssetStatus.IN_STORAGE,
+          assignedToId: null,
         },
-      },
+        data: {
+          assignedToId: userId,
+          assignedDate: now,
+          status: AssetStatus.ASSIGNED,
+          departmentId: targetUser.departmentId || asset.departmentId,
+          location: `Deployed - ${targetUser.name}`,
+          notes: notes ? `${asset.notes ? asset.notes + " | " : ""}${notes}` : asset.notes,
+        },
+      });
+
+      if (updateResult.count === 0) {
+        throw new Error(
+          "Failed to assign asset: The asset is no longer available in storage (it may have been assigned or modified simultaneously)."
+        );
+      }
+
+      // 4. Write AuditLog row inside the transaction
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.ASSIGN,
+          entityType: "HardwareAsset",
+          entityId: assetId,
+          details: {
+            assetTag: asset.assetTag,
+            model: asset.model,
+            assignedToId: userId,
+            assignedToName: targetUser.name,
+            assignedToEmail: targetUser.email,
+            assignedDate: now.toISOString(),
+            notes: notes || undefined,
+          },
+        },
+      });
+
+      const updatedAsset = await tx.hardwareAsset.findUnique({
+        where: { id: assetId },
+      });
+      return updatedAsset;
     });
 
     revalidatePath("/assets");
     revalidatePath("/dashboard");
-    return { success: true, data: updatedAsset };
+    return { success: true, data: result };
   } catch (error: any) {
     return handleActionError(error);
   }
@@ -314,50 +351,54 @@ export async function returnAsset(assetId: string, notes?: string) {
     }
     const actor = auth.user;
 
-    const asset = await prisma.hardwareAsset.findUnique({
-      where: { id: assetId },
-      include: { assignedTo: true },
-    });
-    if (!asset) {
-      return { success: false, error: "Asset not found" };
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const asset = await tx.hardwareAsset.findUnique({
+        where: { id: assetId },
+        include: { assignedTo: true },
+      });
+      if (!asset) {
+        throw new Error("Asset not found");
+      }
 
-    const previousAssigneeName = asset.assignedTo?.name || "Unassigned";
-    const previousAssigneeEmail = asset.assignedTo?.email || null;
+      const previousAssigneeName = asset.assignedTo?.name || "Unassigned";
+      const previousAssigneeEmail = asset.assignedTo?.email || null;
 
-    const now = new Date();
-    const updatedAsset = await prisma.hardwareAsset.update({
-      where: { id: assetId },
-      data: {
-        assignedToId: null,
-        assignedDate: null, // Clear assignedDate
-        status: AssetStatus.IN_STORAGE,
-        location: "HQ IT Storage Locker B",
-        notes: notes ? `${asset.notes ? asset.notes + " | Return: " : "Return: "}${notes}` : asset.notes,
-      },
-    });
-
-    // Write AuditLog row (RETURN)
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.RETURN,
-        entityType: "HardwareAsset",
-        entityId: assetId,
-        details: {
-          assetTag: asset.assetTag,
-          model: asset.model,
-          previousAssigneeName,
-          previousAssigneeEmail,
-          returnedAt: now.toISOString(),
-          notes: notes || undefined,
+      const now = new Date();
+      const updatedAsset = await tx.hardwareAsset.update({
+        where: { id: assetId },
+        data: {
+          assignedToId: null,
+          assignedDate: null, // Clear assignedDate
+          status: AssetStatus.IN_STORAGE,
+          location: "HQ IT Storage Locker B",
+          notes: notes ? `${asset.notes ? asset.notes + " | Return: " : "Return: "}${notes}` : asset.notes,
         },
-      },
+      });
+
+      // Write AuditLog row (RETURN) inside transaction
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.RETURN,
+          entityType: "HardwareAsset",
+          entityId: assetId,
+          details: {
+            assetTag: asset.assetTag,
+            model: asset.model,
+            previousAssigneeName,
+            previousAssigneeEmail,
+            returnedAt: now.toISOString(),
+            notes: notes || undefined,
+          },
+        },
+      });
+
+      return updatedAsset;
     });
 
     revalidatePath("/assets");
     revalidatePath("/dashboard");
-    return { success: true, data: updatedAsset };
+    return { success: true, data: result };
   } catch (error: any) {
     return handleActionError(error);
   }
@@ -371,62 +412,65 @@ export async function changeAssetStatus(assetId: string, newStatus: AssetStatus,
     }
     const actor = auth.user;
 
-    const asset = await prisma.hardwareAsset.findUnique({ where: { id: assetId } });
-    if (!asset) {
-      return { success: false, error: "Asset not found" };
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const asset = await tx.hardwareAsset.findUnique({ where: { id: assetId } });
+      if (!asset) {
+        throw new Error("Asset not found");
+      }
 
-    const oldStatus = asset.status;
+      const oldStatus = asset.status;
 
-    // Guard: Cannot change status to ASSIGNED directly without assigning to a user
-    if (newStatus === AssetStatus.ASSIGNED && !asset.assignedToId) {
-      return {
-        success: false,
-        error: "Cannot change status to ASSIGNED directly. Please use the Assign action to assign this asset to an employee.",
-      };
-    }
+      // Guard: Cannot change status to ASSIGNED directly without assigning to a user
+      if (newStatus === AssetStatus.ASSIGNED && !asset.assignedToId) {
+        throw new Error(
+          "Cannot change status to ASSIGNED directly. Please use the Assign action to assign this asset to an employee."
+        );
+      }
 
-    // Clear assignedToId and assignedDate if moving to IN_STORAGE, RETIRED, or DISPOSED
-    const shouldClearAssignee = (
-      [AssetStatus.IN_STORAGE, AssetStatus.RETIRED, AssetStatus.DISPOSED] as AssetStatus[]
-    ).includes(newStatus);
+      // Clear assignedToId and assignedDate if moving to IN_STORAGE, RETIRED, or DISPOSED
+      const shouldClearAssignee = (
+        [AssetStatus.IN_STORAGE, AssetStatus.RETIRED, AssetStatus.DISPOSED] as AssetStatus[]
+      ).includes(newStatus);
 
-    const updatedAsset = await prisma.hardwareAsset.update({
-      where: { id: assetId },
-      data: {
-        status: newStatus,
-        assignedToId: shouldClearAssignee ? null : asset.assignedToId,
-        assignedDate: shouldClearAssignee ? null : asset.assignedDate,
-        location:
-          newStatus === AssetStatus.IN_MAINTENANCE
-            ? "IT Repair Lab"
-            : newStatus === AssetStatus.RETIRED
-            ? "Decommissioning Warehouse"
-            : asset.location,
-        notes: notes ? `${asset.notes ? asset.notes + " | " : ""}${notes}` : asset.notes,
-      },
-    });
-
-    // Write AuditLog row (STATUS_CHANGE)
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.STATUS_CHANGE,
-        entityType: "HardwareAsset",
-        entityId: assetId,
-        details: {
-          assetTag: asset.assetTag,
-          model: asset.model,
-          oldStatus,
-          newStatus,
-          notes: notes || undefined,
+      const updatedAsset = await tx.hardwareAsset.update({
+        where: { id: assetId },
+        data: {
+          status: newStatus,
+          assignedToId: shouldClearAssignee ? null : asset.assignedToId,
+          assignedDate: shouldClearAssignee ? null : asset.assignedDate,
+          location:
+            newStatus === AssetStatus.IN_MAINTENANCE
+              ? "IT Repair Lab"
+              : newStatus === AssetStatus.RETIRED
+              ? "Decommissioning Warehouse"
+              : asset.location,
+          notes: notes ? `${asset.notes ? asset.notes + " | " : ""}${notes}` : asset.notes,
         },
-      },
+      });
+
+      // Write AuditLog row (STATUS_CHANGE) inside transaction
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.STATUS_CHANGE,
+          entityType: "HardwareAsset",
+          entityId: assetId,
+          details: {
+            assetTag: asset.assetTag,
+            model: asset.model,
+            oldStatus,
+            newStatus,
+            notes: notes || undefined,
+          },
+        },
+      });
+
+      return updatedAsset;
     });
 
     revalidatePath("/assets");
     revalidatePath("/dashboard");
-    return { success: true, data: updatedAsset };
+    return { success: true, data: result };
   } catch (error: any) {
     return handleActionError(error);
   }

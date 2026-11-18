@@ -46,6 +46,11 @@ export async function deactivateAndOffboardEmployee(
           throw new Error("Employee not found.");
         }
 
+        // Safety Guard: Cannot offboard an already inactive user
+        if (!user.isActive) {
+          throw new Error(`Cannot offboard "${user.name}": Employee is already inactive/offboarded.`);
+        }
+
         // Safety Guard: Cannot deactivate the last active Admin
         if (user.role === UserRole.ADMIN) {
           const otherActiveAdmins = await tx.user.count({

@@ -107,17 +107,24 @@ export function UserDetailView({
 
         {/* Deactivate Button */}
         <div>
-          <button
-            onClick={() => setIsOffboardOpen(true)}
-            className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all ${
-              hasCustody
-                ? "bg-red-600 hover:bg-red-700 text-white shadow-red-500/20"
-                : "bg-slate-800 hover:bg-slate-900 text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
-            }`}
-          >
-            <UserX className="h-4 w-4" />
-            <span>Deactivate Employee</span>
-          </button>
+          {user.isActive === false ? (
+            <div className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+              <UserX className="h-4 w-4" />
+              <span>Employee Already Deactivated</span>
+            </div>
+          ) : (
+            <button
+              onClick={() => setIsOffboardOpen(true)}
+              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all ${
+                hasCustody
+                  ? "bg-red-600 hover:bg-red-700 text-white shadow-red-500/20"
+                  : "bg-slate-800 hover:bg-slate-900 text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
+              }`}
+            >
+              <UserX className="h-4 w-4" />
+              <span>Deactivate Employee</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -408,6 +415,7 @@ export function UserDetailView({
           id: user.id,
           name: user.name,
           email: user.email,
+          isActive: user.isActive,
           jobTitle: user.jobTitle,
           department: user.department,
         }}

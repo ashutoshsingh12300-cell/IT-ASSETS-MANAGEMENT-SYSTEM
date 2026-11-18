@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/modal";
 import { BillingCycle, LicenseStatus } from "@prisma/client";
 import {
@@ -15,7 +15,7 @@ import {
   assignSeat,
   revokeSeat,
 } from "@/actions/licenses";
-import { Loader2, AlertCircle, Trash2, KeyRound, UserMinus, UserPlus } from "lucide-react";
+import { Loader2, AlertCircle, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useCurrency } from "@/providers/currency-provider";
 
 interface OptionItem {
@@ -544,14 +544,32 @@ export function DeleteLicenseModal({
 }: DeleteLicenseModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmedRevoke, setConfirmedRevoke] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setConfirmedRevoke(false);
+      setError(null);
+    }
+  }, [isOpen, license?.id]);
 
   if (!license) return null;
+
+  const activeSeatsCount =
+    typeof license._count?.seats === "number"
+      ? license._count.seats
+      : Array.isArray(license.seats)
+      ? license.seats.length
+      : 0;
 
   const handleDelete = async () => {
     setLoading(true);
     setError(null);
 
-    const res = await deleteLicense(license.id);
+    const res = await deleteLicense(
+      license.id,
+      activeSeatsCount > 0 ? confirmedRevoke : false
+    );
     if (!res.success) {
       setError(res.error || "Failed to delete license");
       setLoading(false);
@@ -581,9 +599,32 @@ export function DeleteLicenseModal({
             Are you sure you want to delete {license.name}?
           </p>
           <p>
-            This will permanently remove the subscription and all seat allocations from the database.
+            This will permanently remove the subscription from the database.
           </p>
         </div>
+
+        {activeSeatsCount > 0 && (
+          <div className="space-y-2">
+            <div className="p-3 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                This license currently has <strong>{activeSeatsCount}</strong> active assigned seat{activeSeatsCount > 1 ? "s" : ""}. Deleting will immediately revoke access for all assigned employees.
+              </span>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer text-xs text-amber-900 dark:text-amber-200 hover:bg-amber-100/50 transition-colors">
+              <input
+                type="checkbox"
+                checked={confirmedRevoke}
+                onChange={(e) => setConfirmedRevoke(e.target.checked)}
+                className="mt-0.5 rounded border-amber-400 text-red-600 focus:ring-red-500"
+              />
+              <span className="font-semibold">
+                Confirm: delete license and revoke {activeSeatsCount} seat{activeSeatsCount > 1 ? "s" : ""}
+              </span>
+            </label>
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
@@ -596,11 +637,15 @@ export function DeleteLicenseModal({
           <button
             type="button"
             onClick={handleDelete}
-            disabled={loading}
-            className="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            disabled={loading || (activeSeatsCount > 0 && !confirmedRevoke)}
+            className="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            <span>Permanently Delete</span>
+            <span>
+              {activeSeatsCount > 0
+                ? `Delete license and revoke ${activeSeatsCount} seat${activeSeatsCount > 1 ? "s" : ""}`
+                : "Permanently Delete"}
+            </span>
           </button>
         </div>
       </div>

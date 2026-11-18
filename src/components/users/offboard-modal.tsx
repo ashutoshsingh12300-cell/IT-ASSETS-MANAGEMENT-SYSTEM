@@ -37,6 +37,7 @@ interface OffboardModalProps {
     id: string;
     name: string;
     email: string;
+    isActive?: boolean;
     jobTitle?: string | null;
     department?: { name: string } | null;
   };
@@ -264,7 +265,13 @@ export function OffboardModal({
             />
           </div>
 
-          {/* Error Message */}
+          {/* Inactive user alert or Error Message */}
+          {user.isActive === false && (
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span>This employee account is already deactivated.</span>
+            </div>
+          )}
           {errorMessage && (
             <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 text-xs flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -290,7 +297,7 @@ export function OffboardModal({
               <button
                 type="button"
                 onClick={handleConfirmOffboarding}
-                disabled={isSubmitting}
+                disabled={isSubmitting || user.isActive === false}
                 className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 transition-colors shadow-sm text-xs flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isSubmitting ? (

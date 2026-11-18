@@ -639,6 +639,8 @@ export function DeleteAssetModal({ isOpen, onClose, asset }: DeleteModalProps) {
 
   if (!asset) return null;
 
+  const isAssigned = asset.status === "ASSIGNED" || !!asset.assignedToId;
+
   const handleDelete = async () => {
     setLoading(true);
     setError(null);
@@ -679,6 +681,13 @@ export function DeleteAssetModal({ isOpen, onClose, asset }: DeleteModalProps) {
           </div>
         </div>
 
+        {isAssigned && (
+          <div className="p-3 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>Cannot delete an assigned asset. Please return the asset to storage before deleting.</span>
+          </div>
+        )}
+
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
@@ -690,8 +699,8 @@ export function DeleteAssetModal({ isOpen, onClose, asset }: DeleteModalProps) {
           <button
             type="button"
             onClick={handleDelete}
-            disabled={loading}
-            className="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            disabled={loading || isAssigned}
+            className="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
             <span>Permanently Delete</span>

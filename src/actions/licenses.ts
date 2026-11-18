@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import {
   licenseFormSchema,
   LicenseFormValues,
-  assignSeatSchema,
 } from "@/lib/validations/license";
 import { AuditAction, LicenseStatus, Prisma, SeatStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -127,7 +126,7 @@ export async function updateLicense(id: string, data: LicenseFormValues) {
   }
 }
 
-export async function deleteLicense(id: string) {
+export async function deleteLicense(id: string, forceRevokeSeats: boolean = false) {
   try {
     const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
     if (!auth.success) {
@@ -135,28 +134,50 @@ export async function deleteLicense(id: string) {
     }
     const actor = auth.user;
 
-    const license = await prisma.saaSLicense.findUnique({ where: { id } });
-    if (!license) {
-      return { success: false, error: "License not found" };
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const license = await tx.saaSLicense.findUnique({
+        where: { id },
+        include: {
+          seats: {
+            where: { status: SeatStatus.ACTIVE },
+            select: { id: true },
+          },
+        },
+      });
+      if (!license) {
+        throw new Error("License not found");
+      }
 
-    // Delete all associated seats first
-    await prisma.licenseSeat.deleteMany({ where: { licenseId: id } });
-    await prisma.saaSLicense.delete({ where: { id } });
+      const activeSeatsCount = license.seats.length;
+      if (activeSeatsCount > 0 && !forceRevokeSeats) {
+        throw new Error(
+          `Cannot delete license: This license currently has ${activeSeatsCount} active assigned seat(s). Please confirm you want to delete the license and revoke ${activeSeatsCount} seat(s).`
+        );
+      }
 
-    await prisma.auditLog.create({
-      data: {
-        actorId: actor.id,
-        action: AuditAction.DELETE,
-        entityType: "SaaSLicense",
-        entityId: id,
-        details: { name: license.name },
-      },
+      // Delete all associated seats first
+      await tx.licenseSeat.deleteMany({ where: { licenseId: id } });
+      await tx.saaSLicense.delete({ where: { id } });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.DELETE,
+          entityType: "SaaSLicense",
+          entityId: id,
+          details: {
+            name: license.name,
+            revokedSeatsCount: activeSeatsCount,
+          },
+        },
+      });
+
+      return { revokedSeatsCount: activeSeatsCount };
     });
 
     revalidatePath("/licenses");
     revalidatePath("/dashboard");
-    return { success: true };
+    return { success: true, data: result };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to delete license" };
   }
