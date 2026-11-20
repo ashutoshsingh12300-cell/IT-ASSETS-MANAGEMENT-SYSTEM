@@ -14,10 +14,10 @@ import {
   DeleteAssetModal,
 } from "@/components/assets/asset-modals";
 import { AssetQrModal } from "@/components/assets/asset-qr-modal";
+import { AssetImportModal } from "@/components/assets/asset-import-modal";
 import { CsvColumn } from "@/lib/csv-export";
 import { useCurrency } from "@/providers/currency-provider";
 import {
-  Laptop,
   Plus,
   UserPlus,
   RotateCcw,
@@ -26,6 +26,7 @@ import {
   Trash2,
   QrCode,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 
 interface AssetTableProps {
@@ -59,6 +60,8 @@ export function AssetTable({
 
   const [isQrModalOpen, setIsQrModalOpen] = React.useState(false);
   const [assetForQr, setAssetForQr] = React.useState<any | null>(null);
+
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState(false);
 
   const { currency, format, convert } = useCurrency();
 
@@ -332,20 +335,36 @@ export function AssetTable({
         exportCsvFileName="it-hardware-assets"
         csvColumns={assetCsvColumns}
         extraHeaderActions={
-          <button
-            onClick={() => {
-              setAssetToEdit(null);
-              setIsFormModalOpen(true);
-            }}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Asset</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsImportModalOpen(true)}
+              className="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm flex items-center gap-1.5 shrink-0 transition-colors"
+            >
+              <Upload className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+              <span>Import CSV</span>
+            </button>
+            <button
+              onClick={() => {
+                setAssetToEdit(null);
+                setIsFormModalOpen(true);
+              }}
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Asset</span>
+            </button>
+          </div>
         }
       />
 
       {/* Modals */}
+      <AssetImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        existingAssets={initialAssets}
+        vendors={vendors}
+        departments={departments}
+      />
       <AssetQrModal
         isOpen={isQrModalOpen}
         onClose={() => setIsQrModalOpen(false)}

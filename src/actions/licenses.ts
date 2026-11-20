@@ -374,3 +374,182 @@ export async function revokeSeat(seatId: string, notes?: string) {
     return { success: false, error: error.message || "Failed to revoke seat" };
   }
 }
+
+/**
+ * Marks a license seat as used today (sets lastUsedAt to now).
+ */
+export async function markSeatUsedToday(seatId: string) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    const seat = await prisma.licenseSeat.findUnique({
+      where: { id: seatId },
+      include: {
+        license: true,
+        user: true,
+      },
+    });
+
+    if (!seat) {
+      return { success: false, error: "License seat allocation not found." };
+    }
+
+    if (seat.status !== SeatStatus.ACTIVE) {
+      return { success: false, error: "Cannot update usage on an inactive seat." };
+    }
+
+    const today = new Date();
+    await prisma.licenseSeat.update({
+      where: { id: seatId },
+      data: {
+        lastUsedAt: today,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: AuditAction.UPDATE,
+        entityType: "LicenseSeat",
+        entityId: seat.id,
+        details: {
+          action: "MARK_USED_TODAY",
+          licenseId: seat.licenseId,
+          licenseName: seat.license.name,
+          userId: seat.userId,
+          userEmail: seat.user.email,
+          userName: seat.user.name,
+          lastUsedAt: today.toISOString(),
+          message: `Marked seat on ${seat.license.name} used today for ${seat.user.name}`,
+        },
+      },
+    });
+
+    revalidatePath(`/licenses/${seat.licenseId}`);
+    revalidatePath("/licenses");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message || "Failed to mark seat as used today." };
+  }
+}
+
+/**
+ * Imports seat usage data from CSV for a SaaS license.
+ * Updates lastUsedAt for matching active seats and returns a list of unmatched emails.
+ */
+export async function importSeatUsage(
+  licenseId: string,
+  rows: { userEmail: string; lastUsedDate: string }[]
+) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { success: false, error: "No usage data provided in CSV." };
+    }
+
+    const license = await prisma.saaSLicense.findUnique({
+      where: { id: licenseId },
+      include: {
+        seats: {
+          where: { status: SeatStatus.ACTIVE },
+          include: { user: true },
+        },
+      },
+    });
+
+    if (!license) {
+      return { success: false, error: "SaaS license not found." };
+    }
+
+    // Map active seats by lowercase email
+    const emailToSeatMap = new Map<string, (typeof license.seats)[0]>();
+    for (const seat of license.seats) {
+      if (seat.user?.email) {
+        emailToSeatMap.set(seat.user.email.toLowerCase().trim(), seat);
+      }
+    }
+
+    const seatUpdates = new Map<string, { lastUsedAt: Date; email: string }>();
+    const unmatchedEmails: string[] = [];
+
+    for (const row of rows) {
+      const email = row.userEmail?.trim();
+      if (!email) continue;
+
+      const parsedDate = new Date(row.lastUsedDate);
+      if (isNaN(parsedDate.getTime())) continue;
+
+      const seat = emailToSeatMap.get(email.toLowerCase());
+      if (seat) {
+        const existing = seatUpdates.get(seat.id);
+        if (!existing || parsedDate > existing.lastUsedAt) {
+          seatUpdates.set(seat.id, { lastUsedAt: parsedDate, email });
+        }
+      } else {
+        if (!unmatchedEmails.includes(email)) {
+          unmatchedEmails.push(email);
+        }
+      }
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        for (const [seatId, update] of Array.from(seatUpdates.entries())) {
+          await tx.licenseSeat.update({
+            where: { id: seatId },
+            data: {
+              lastUsedAt: update.lastUsedAt,
+            },
+          });
+        }
+
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.id,
+            action: AuditAction.UPDATE,
+            entityType: "LicenseSeat",
+            entityId: license.id,
+            details: {
+              source: "USAGE_CSV_IMPORT",
+              licenseId: license.id,
+              licenseName: license.name,
+              totalRows: rows.length,
+              updatedCount: seatUpdates.size,
+              unmatchedCount: unmatchedEmails.length,
+              unmatchedEmails,
+              message: `Imported usage CSV for ${license.name}: updated ${seatUpdates.size} seats (${unmatchedEmails.length} unmatched emails)`,
+            },
+          },
+        });
+      },
+      {
+        maxWait: 15000,
+        timeout: 20000,
+      }
+    );
+
+    revalidatePath(`/licenses/${licenseId}`);
+    revalidatePath("/licenses");
+    revalidatePath("/dashboard");
+
+    return {
+      success: true,
+      data: {
+        updatedCount: seatUpdates.size,
+        unmatchedEmails,
+      },
+    };
+  } catch (error: any) {
+    return { success: false, error: error.message || "Failed to import seat usage." };
+  }
+}

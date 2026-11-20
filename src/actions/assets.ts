@@ -475,3 +475,122 @@ export async function changeAssetStatus(assetId: string, newStatus: AssetStatus,
     return handleActionError(error);
   }
 }
+
+/**
+ * Bulk imports hardware assets from validated CSV rows.
+ * Skips duplicates by assetTag or serialNumber.
+ * All inserts and the single AuditLog entry run in one transaction.
+ * Costs in the input are USD.
+ */
+export async function importAssets(rows: AssetFormValues[]) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { success: false, error: "No asset records provided for import." };
+    }
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // Query existing asset tags and serial numbers from the database
+        const existingAssets = await tx.hardwareAsset.findMany({
+          select: { assetTag: true, serialNumber: true },
+        });
+
+        const dbTags = new Set(existingAssets.map((a) => a.assetTag.toLowerCase()));
+        const dbSerials = new Set(existingAssets.map((a) => a.serialNumber.toLowerCase()));
+
+        const seenBatchTags = new Set<string>();
+        const seenBatchSerials = new Set<string>();
+
+        const createdAssets: any[] = [];
+        let skippedCount = 0;
+
+        for (const row of rows) {
+          const parsed = assetFormSchema.safeParse(row);
+          if (!parsed.success) {
+            continue;
+          }
+
+          const data = parsed.data;
+          const tagLower = data.assetTag.toLowerCase();
+          const serialLower = data.serialNumber.toLowerCase();
+
+          // Skip duplicate if present in database or already encountered in this batch
+          if (
+            dbTags.has(tagLower) ||
+            dbSerials.has(serialLower) ||
+            seenBatchTags.has(tagLower) ||
+            seenBatchSerials.has(serialLower)
+          ) {
+            skippedCount++;
+            continue;
+          }
+
+          seenBatchTags.add(tagLower);
+          seenBatchSerials.add(serialLower);
+
+          // Force IN_STORAGE if status is ASSIGNED because CSV import does not assign users
+          const effectiveStatus =
+            data.status === AssetStatus.ASSIGNED ? AssetStatus.IN_STORAGE : data.status;
+
+          const created = await tx.hardwareAsset.create({
+            data: {
+              assetTag: data.assetTag,
+              serialNumber: data.serialNumber,
+              model: data.model,
+              type: data.type,
+              status: effectiveStatus,
+              purchaseCost: data.purchaseCost,
+              purchaseDate: new Date(data.purchaseDate),
+              warrantyExpires: data.warrantyExpires ? new Date(data.warrantyExpires) : null,
+              location: data.location || "HQ IT Storage",
+              vendorId: data.vendorId || null,
+              departmentId: data.departmentId || null,
+              notes: data.notes || null,
+            },
+          });
+
+          createdAssets.push(created);
+        }
+
+        // Write one AuditLog entry with the counts
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.id,
+            action: AuditAction.CREATE,
+            entityType: "HardwareAsset",
+            entityId: "BULK_IMPORT",
+            details: {
+              source: "CSV_IMPORT",
+              totalSubmitted: rows.length,
+              importedCount: createdAssets.length,
+              skippedDuplicatesCount: skippedCount,
+              importedTags: createdAssets.map((a) => a.assetTag),
+              message: `Imported ${createdAssets.length} assets from CSV (${skippedCount} duplicates skipped)`,
+            },
+          },
+        });
+
+        return {
+          importedCount: createdAssets.length,
+          skippedCount,
+        };
+      },
+      {
+        maxWait: 15000,
+        timeout: 30000,
+      }
+    );
+
+    revalidatePath("/assets");
+    revalidatePath("/dashboard");
+    return { success: true, data: result };
+  } catch (error: any) {
+    return handleActionError(error);
+  }
+}

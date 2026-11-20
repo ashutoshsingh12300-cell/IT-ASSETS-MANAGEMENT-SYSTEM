@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import {
   calculateMonthlyCost,
   getDaysUntilRenewal,
-  isExpiringSoon,
 } from "@/lib/validations/license";
 import {
   AssignSeatModal,
   RevokeSeatModal,
   LicenseFormModal,
 } from "@/components/licenses/license-modals";
+import { SeatUsageImportModal } from "@/components/licenses/seat-usage-import-modal";
+import { markSeatUsedToday } from "@/actions/licenses";
 import { useCurrency } from "@/providers/currency-provider";
 import {
   ArrowLeft,
@@ -22,13 +24,12 @@ import {
   UserPlus,
   UserMinus,
   Pencil,
-  Building,
   CheckCircle2,
-  Clock,
   ShieldCheck,
   CreditCard,
   Layers,
   History,
+  Upload,
 } from "lucide-react";
 
 interface LicenseDetailProps {
@@ -47,11 +48,30 @@ export function LicenseDetail({
   recentAuditLogs = [],
 }: LicenseDetailProps) {
   const { format } = useCurrency();
+  const router = useRouter();
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
   const [seatToRevoke, setSeatToRevoke] = useState<any | null>(null);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isUsageModalOpen, setIsUsageModalOpen] = useState(false);
+  const [isUpdatingSeat, setIsUpdatingSeat] = useState<string | null>(null);
+
+  const handleMarkUsedToday = async (seatId: string) => {
+    try {
+      setIsUpdatingSeat(seatId);
+      const res = await markSeatUsedToday(seatId);
+      if (!res.success) {
+        alert(res.error || "Failed to mark seat as used today.");
+      } else {
+        router.refresh();
+      }
+    } catch (err: any) {
+      alert(err.message || "An unexpected error occurred.");
+    } finally {
+      setIsUpdatingSeat(null);
+    }
+  };
 
   const activeSeats = license.seats.filter((s: any) => s.status === "ACTIVE");
   const usedSeats = activeSeats.length;
@@ -218,14 +238,23 @@ export function LicenseDetail({
             </p>
           </div>
 
-          <button
-            onClick={() => setIsAssignModalOpen(true)}
-            disabled={availableSeatsCount === 0}
-            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>Allocate Seat</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsUsageModalOpen(true)}
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm flex items-center gap-1.5 transition-colors"
+            >
+              <Upload className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>Import usage CSV</span>
+            </button>
+            <button
+              onClick={() => setIsAssignModalOpen(true)}
+              disabled={availableSeatsCount === 0}
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Allocate Seat</span>
+            </button>
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
@@ -305,17 +334,28 @@ export function LicenseDetail({
 
                         {/* Actions */}
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            title="Revoke Seat Allocation"
-                            onClick={() => {
-                              setSeatToRevoke(seat);
-                              setIsRevokeModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 text-xs font-semibold rounded-md text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors inline-flex items-center gap-1"
-                          >
-                            <UserMinus className="h-3.5 w-3.5" />
-                            <span>Revoke</span>
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              title="Mark seat as used today"
+                              disabled={isUpdatingSeat === seat.id}
+                              onClick={() => handleMarkUsedToday(seat.id)}
+                              className="px-2.5 py-1 text-xs font-semibold rounded-md text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 transition-colors inline-flex items-center gap-1 disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>{isUpdatingSeat === seat.id ? "Updating..." : "Mark used today"}</span>
+                            </button>
+                            <button
+                              title="Revoke Seat Allocation"
+                              onClick={() => {
+                                setSeatToRevoke(seat);
+                                setIsRevokeModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 text-xs font-semibold rounded-md text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors inline-flex items-center gap-1"
+                            >
+                              <UserMinus className="h-3.5 w-3.5" />
+                              <span>Revoke</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -430,6 +470,16 @@ export function LicenseDetail({
         licenseToEdit={license}
         vendors={vendors}
         departments={departments}
+      />
+
+      <SeatUsageImportModal
+        isOpen={isUsageModalOpen}
+        onClose={() => {
+          setIsUsageModalOpen(false);
+          router.refresh();
+        }}
+        license={license}
+        activeSeats={activeSeats}
       />
     </div>
   );
