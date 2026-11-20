@@ -26,29 +26,35 @@ export default async function UserDetailPage({ params }: UserDetailPageProps) {
     redirect("/dashboard");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: params.id },
-    include: {
-      department: true,
-      assignedAssets: {
-        include: {
-          vendor: { select: { id: true, name: true } },
+  const [user, departments] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: params.id },
+      include: {
+        department: true,
+        assignedAssets: {
+          include: {
+            vendor: { select: { id: true, name: true } },
+          },
+          orderBy: { assignedDate: "desc" },
         },
-        orderBy: { assignedDate: "desc" },
-      },
-      licenseSeats: {
-        where: { status: SeatStatus.ACTIVE },
-        include: {
-          license: {
-            include: {
-              vendor: { select: { id: true, name: true } },
+        licenseSeats: {
+          where: { status: SeatStatus.ACTIVE },
+          include: {
+            license: {
+              include: {
+                vendor: { select: { id: true, name: true } },
+              },
             },
           },
+          orderBy: { assignedAt: "desc" },
         },
-        orderBy: { assignedAt: "desc" },
       },
-    },
-  });
+    }),
+    prisma.department.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   if (!user) {
     notFound();
@@ -133,6 +139,8 @@ export default async function UserDetailPage({ params }: UserDetailPageProps) {
           assignedAssets={serializedAssets}
           licenseSeats={serializedSeats}
           recentAuditLogs={serializedLogs}
+          isAdmin={role === "ADMIN"}
+          departments={departments}
         />
       </main>
     </div>

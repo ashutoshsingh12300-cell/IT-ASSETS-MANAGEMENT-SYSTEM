@@ -118,6 +118,8 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
   const assetTags = new Set<string>();
   const licenseIds = new Set<string>();
   const userIds = new Set<string>();
+  const departmentIds = new Set<string>();
+  const vendorIds = new Set<string>();
 
   for (const log of logs) {
     const d = (log.details as any) || {};
@@ -131,36 +133,53 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
     } else if (log.entityType === "User") {
       if (log.entityId) userIds.add(log.entityId);
       if (d.targetUserId) userIds.add(d.targetUserId);
+    } else if (log.entityType === "Department") {
+      if (log.entityId) departmentIds.add(log.entityId);
+    } else if (log.entityType === "Vendor") {
+      if (log.entityId) vendorIds.add(log.entityId);
     } else if (log.entityType === "MaintenanceLog") {
       if (d.assetTag) assetTags.add(d.assetTag);
     }
   }
 
-  const [existingAssets, existingLicenses, existingUsers] = await Promise.all([
-    assetIds.size > 0 || assetTags.size > 0
-      ? prisma.hardwareAsset.findMany({
-          where: {
-            OR: [
-              { id: { in: Array.from(assetIds) } },
-              { assetTag: { in: Array.from(assetTags) } },
-            ],
-          },
-          select: { id: true, assetTag: true, model: true },
-        })
-      : [],
-    licenseIds.size > 0
-      ? prisma.saaSLicense.findMany({
-          where: { id: { in: Array.from(licenseIds) } },
-          select: { id: true, name: true },
-        })
-      : [],
-    userIds.size > 0
-      ? prisma.user.findMany({
-          where: { id: { in: Array.from(userIds) } },
-          select: { id: true, name: true, email: true },
-        })
-      : [],
-  ]);
+  const [existingAssets, existingLicenses, existingUsers, existingDepts, existingVendors] =
+    await Promise.all([
+      assetIds.size > 0 || assetTags.size > 0
+        ? prisma.hardwareAsset.findMany({
+            where: {
+              OR: [
+                { id: { in: Array.from(assetIds) } },
+                { assetTag: { in: Array.from(assetTags) } },
+              ],
+            },
+            select: { id: true, assetTag: true, model: true },
+          })
+        : [],
+      licenseIds.size > 0
+        ? prisma.saaSLicense.findMany({
+            where: { id: { in: Array.from(licenseIds) } },
+            select: { id: true, name: true },
+          })
+        : [],
+      userIds.size > 0
+        ? prisma.user.findMany({
+            where: { id: { in: Array.from(userIds) } },
+            select: { id: true, name: true, email: true },
+          })
+        : [],
+      departmentIds.size > 0
+        ? prisma.department.findMany({
+            where: { id: { in: Array.from(departmentIds) } },
+            select: { id: true, name: true, code: true },
+          })
+        : [],
+      vendorIds.size > 0
+        ? prisma.vendor.findMany({
+            where: { id: { in: Array.from(vendorIds) } },
+            select: { id: true, name: true },
+          })
+        : [],
+    ]);
 
   const assetMap = new Map<string, { assetTag: string; model: string }>();
   for (const a of existingAssets) {
@@ -176,6 +195,16 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
   const userMap = new Map<string, { id: string; name: string; email: string }>();
   for (const u of existingUsers) {
     userMap.set(u.id, u);
+  }
+
+  const departmentMap = new Map<string, { id: string; name: string; code: string }>();
+  for (const d of existingDepts) {
+    departmentMap.set(d.id, d);
+  }
+
+  const vendorMap = new Map<string, { id: string; name: string }>();
+  for (const v of existingVendors) {
+    vendorMap.set(v.id, v);
   }
 
   // Serialize logs with target resolution and readable summary
@@ -253,6 +282,38 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
           exists: false,
           url: null,
           label: d.targetUserName || "User Account",
+          badge: "Deleted",
+        };
+      }
+    } else if (log.entityType === "Department") {
+      const found = departmentMap.get(log.entityId);
+      if (found) {
+        target = {
+          exists: true,
+          url: `/departments`,
+          label: `${found.name} (${found.code})`,
+        };
+      } else {
+        target = {
+          exists: false,
+          url: null,
+          label: d.name ? `${d.name} (${d.code || "Dept"})` : "Department",
+          badge: "Deleted",
+        };
+      }
+    } else if (log.entityType === "Vendor") {
+      const found = vendorMap.get(log.entityId);
+      if (found) {
+        target = {
+          exists: true,
+          url: `/vendors`,
+          label: found.name,
+        };
+      } else {
+        target = {
+          exists: false,
+          url: null,
+          label: d.name || "Vendor",
           badge: "Deleted",
         };
       }

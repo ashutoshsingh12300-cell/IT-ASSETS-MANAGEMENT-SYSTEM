@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Laptop,
   KeyRound,
@@ -16,8 +17,11 @@ import {
   Clock,
   ExternalLink,
   History,
+  Edit2,
+  RotateCcw,
 } from "lucide-react";
 import { OffboardModal } from "./offboard-modal";
+import { EditUserModal, ReactivateUserModal } from "./user-modals";
 
 interface HardwareAssetItem {
   id: string;
@@ -65,11 +69,13 @@ interface UserDetailViewProps {
     role: string;
     isActive?: boolean;
     createdAt: string;
-    department: { id: string; name: string; code: string } | null;
+    department: { id: string; name: string; code?: string } | null;
   };
   assignedAssets: HardwareAssetItem[];
   licenseSeats: LicenseSeatItem[];
   recentAuditLogs: AuditLogItem[];
+  isAdmin?: boolean;
+  departments?: { id: string; name: string }[];
 }
 
 export function UserDetailView({
@@ -77,8 +83,13 @@ export function UserDetailView({
   assignedAssets,
   licenseSeats,
   recentAuditLogs,
+  isAdmin = false,
+  departments = [],
 }: UserDetailViewProps) {
+  const router = useRouter();
   const [isOffboardOpen, setIsOffboardOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isReactivateOpen, setIsReactivateOpen] = useState(false);
 
   const hasCustody = assignedAssets.length > 0 || licenseSeats.length > 0;
 
@@ -105,25 +116,47 @@ export function UserDetailView({
           </h1>
         </div>
 
-        {/* Deactivate Button */}
-        <div>
-          {user.isActive === false ? (
-            <div className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
-              <UserX className="h-4 w-4" />
-              <span>Employee Already Deactivated</span>
-            </div>
-          ) : (
+        {/* Action Buttons for Admin */}
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={() => setIsEditOpen(true)}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+              <span>Edit User</span>
+            </button>
+          )}
+
+          {isAdmin && user.isActive === false && (
+            <button
+              onClick={() => setIsReactivateOpen(true)}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reactivate User</span>
+            </button>
+          )}
+
+          {isAdmin && user.isActive !== false && (
             <button
               onClick={() => setIsOffboardOpen(true)}
-              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm transition-all ${
                 hasCustody
                   ? "bg-red-600 hover:bg-red-700 text-white shadow-red-500/20"
                   : "bg-slate-800 hover:bg-slate-900 text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
               }`}
             >
-              <UserX className="h-4 w-4" />
+              <UserX className="h-3.5 w-3.5" />
               <span>Deactivate Employee</span>
             </button>
+          )}
+
+          {user.isActive === false && !isAdmin && (
+            <div className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 flex items-center gap-1.5">
+              <UserX className="h-3.5 w-3.5" />
+              <span>Account Inactive</span>
+            </div>
           )}
         </div>
       </div>
@@ -418,6 +451,42 @@ export function UserDetailView({
         )}
       </div>
 
+      {/* Edit User Modal */}
+      {isAdmin && isEditOpen && (
+        <EditUserModal
+          isOpen={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          user={{
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            jobTitle: user.jobTitle,
+            departmentId: user.department?.id || null,
+          }}
+          departments={departments}
+          onUpdated={() => {
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* Reactivate User Modal */}
+      {isAdmin && isReactivateOpen && (
+        <ReactivateUserModal
+          isOpen={isReactivateOpen}
+          onClose={() => setIsReactivateOpen(false)}
+          user={{
+            id: user.id,
+            name: user.name,
+            email: user.email,
+          }}
+          onReactivated={() => {
+            router.refresh();
+          }}
+        />
+      )}
+
       {/* Offboarding Modal */}
       <OffboardModal
         isOpen={isOffboardOpen}
@@ -432,6 +501,9 @@ export function UserDetailView({
         }}
         hardwareAssets={assignedAssets}
         licenseSeats={licenseSeats}
+        onCompleted={() => {
+          router.refresh();
+        }}
       />
     </div>
   );

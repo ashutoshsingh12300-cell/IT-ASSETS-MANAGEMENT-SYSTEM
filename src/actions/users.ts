@@ -4,9 +4,284 @@ import { prisma } from "@/lib/prisma";
 import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import bcrypt from "bcryptjs";
+import {
+  createUserSchema,
+  CreateUserFormValues,
+  updateUserSchema,
+  UpdateUserFormValues,
+} from "@/lib/validations/user";
+
+function generateSecureTempPassword(): string {
+  const chars = "abcdefghjkmnpqrstuvwxyz";
+  const uppers = "ABCDEFGHJKMNPQRSTUVWXYZ";
+  const numbers = "23456789";
+  const specials = "!@#$%^&*";
+
+  const pick = (set: string) => set[Math.floor(Math.random() * set.length)];
+
+  let pass = "";
+  pass += pick(uppers);
+  pass += pick(uppers);
+  pass += pick(chars);
+  pass += pick(chars);
+  pass += pick(numbers);
+  pass += pick(numbers);
+  pass += pick(specials);
+  pass += "9!";
+
+  return pass;
+}
 
 /**
- * Deactivates an employee in one atomic transaction:
+ * Creates a new user in the system (Admin only).
+ * Sets mustChangePassword = true and returns the temporary password once.
+ */
+export async function createUser(input: CreateUserFormValues) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    const validated = createUserSchema.parse(input);
+    const normalizedEmail = validated.email.trim().toLowerCase();
+
+    // Check if email already exists
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (existing) {
+      return {
+        success: false,
+        error: `A user with email "${normalizedEmail}" already exists.`,
+      };
+    }
+
+    const tempPassword = validated.temporaryPassword || generateSecureTempPassword();
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: validated.name.trim(),
+          email: normalizedEmail,
+          role: validated.role,
+          departmentId: validated.departmentId || null,
+          jobTitle: validated.jobTitle?.trim() || null,
+          passwordHash,
+          mustChangePassword: true,
+          isActive: true,
+        },
+        include: {
+          department: { select: { id: true, name: true, code: true } },
+        },
+      });
+
+      // Write AuditLog
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.CREATE,
+          entityType: "User",
+          entityId: created.id,
+          details: {
+            name: created.name,
+            email: created.email,
+            role: created.role,
+            jobTitle: created.jobTitle,
+            departmentId: created.departmentId,
+            departmentName: created.department?.name || null,
+            mustChangePassword: true,
+          },
+        },
+      });
+
+      return created;
+    });
+
+    revalidatePath("/users");
+    revalidatePath("/dashboard");
+
+    return {
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        temporaryPassword: tempPassword,
+      },
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.message || "Failed to create user.",
+    };
+  }
+}
+
+/**
+ * Updates a user's role, department, and job title (Admin only).
+ * Guards: Admin cannot change their own role or demote the last active Admin.
+ */
+export async function updateUser(userId: string, input: UpdateUserFormValues) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    const validated = updateUserSchema.parse(input);
+
+    const result = await prisma.$transaction(async (tx) => {
+      const targetUser = await tx.user.findUnique({
+        where: { id: userId },
+        include: { department: true },
+      });
+
+      if (!targetUser) {
+        throw new Error("User not found.");
+      }
+
+      // Safety Guard 1: Admin cannot change their own role
+      if (userId === actor.id && validated.role !== actor.role) {
+        throw new Error("Safety Guard: Administrators cannot modify their own role.");
+      }
+
+      // Safety Guard 2: Cannot demote the last active Admin
+      if (
+        targetUser.role === UserRole.ADMIN &&
+        validated.role !== UserRole.ADMIN &&
+        targetUser.isActive
+      ) {
+        const otherActiveAdmins = await tx.user.count({
+          where: {
+            role: UserRole.ADMIN,
+            isActive: true,
+            NOT: { id: userId },
+          },
+        });
+        if (otherActiveAdmins === 0) {
+          throw new Error(
+            "Safety Guard: Cannot demote the last active Administrator. Another active Administrator must exist."
+          );
+        }
+      }
+
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          role: validated.role,
+          departmentId: validated.departmentId || null,
+          jobTitle: validated.jobTitle?.trim() || null,
+        },
+        include: {
+          department: { select: { id: true, name: true, code: true } },
+        },
+      });
+
+      // Write AuditLog
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.UPDATE,
+          entityType: "User",
+          entityId: userId,
+          details: {
+            name: targetUser.name,
+            email: targetUser.email,
+            oldRole: targetUser.role,
+            newRole: updated.role,
+            oldDepartmentId: targetUser.departmentId,
+            newDepartmentId: updated.departmentId,
+            oldJobTitle: targetUser.jobTitle,
+            newJobTitle: updated.jobTitle,
+          },
+        },
+      });
+
+      return updated;
+    });
+
+    revalidatePath("/users");
+    revalidatePath(`/users/${userId}`);
+    revalidatePath("/dashboard");
+
+    return { success: true, data: result };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.message || "Failed to update user.",
+    };
+  }
+}
+
+/**
+ * Reactivates a deactivated user (Admin only).
+ */
+export async function reactivateUser(userId: string) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!user) {
+        throw new Error("User not found.");
+      }
+
+      if (user.isActive) {
+        throw new Error(`User "${user.name}" is already active.`);
+      }
+
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: { isActive: true },
+      });
+
+      // Write AuditLog
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.STATUS_CHANGE,
+          entityType: "User",
+          entityId: user.id,
+          details: {
+            event: "USER_REACTIVATED",
+            name: user.name,
+            email: user.email,
+            previousStatus: "INACTIVE",
+            newStatus: "ACTIVE",
+          },
+        },
+      });
+
+      return updated;
+    });
+
+    revalidatePath("/users");
+    revalidatePath(`/users/${userId}`);
+    revalidatePath("/dashboard");
+
+    return { success: true, data: result };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.message || "Failed to reactivate user.",
+    };
+  }
+}
+
+/**
+ * Deactivates an employee in one atomic transaction (Admin only):
  * 1. Returns all hardware assets to IN_STORAGE (clears assignedToId)
  * 2. Revokes all active SaaS license seats (deletes LicenseSeat rows)
  * 3. Records individual AuditLog entries for every asset and seat plus an overall offboarding log.
@@ -16,7 +291,7 @@ export async function deactivateAndOffboardEmployee(
   offboardingNotes?: string
 ) {
   try {
-    const auth = await requireRole([UserRole.ADMIN, UserRole.IT_MANAGER]);
+    const auth = await requireRole([UserRole.ADMIN]);
     if (!auth.success) {
       return { success: false, error: auth.error };
     }

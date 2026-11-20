@@ -98,6 +98,28 @@ export function Navbar() {
                 Employees &amp; Offboarding
               </Link>
               <Link
+                href="/vendors"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname.startsWith("/vendors")
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Vendors
+              </Link>
+              {role === "ADMIN" && (
+                <Link
+                  href="/departments"
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    pathname.startsWith("/departments")
+                      ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Departments
+                </Link>
+              )}
+              <Link
                 href="/audit"
                 className={`px-3 py-1.5 rounded-lg transition-colors ${
                   pathname.startsWith("/audit")

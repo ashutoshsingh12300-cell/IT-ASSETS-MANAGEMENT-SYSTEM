@@ -76,12 +76,15 @@ export function formatAuditSummary(log: AuditLogLike): string {
 
     case AuditAction.STATUS_CHANGE: {
       if (entityType === "User") {
-        if (d.event === "OFFBOARDED") {
-          const reclaimed = d.reclaimedAssetsCount ?? 0;
-          const revoked = d.revokedLicensesCount ?? 0;
-          return `Offboarded ${d.targetUserName || "user"} (reclaimed ${reclaimed} assets, revoked ${revoked} licenses)`;
+        if (d.event === "OFFBOARDED" || d.event === "EMPLOYEE_OFFBOARDING_COMPLETED") {
+          const reclaimed = d.reclaimedAssetsCount ?? d.returnedAssetsCount ?? 0;
+          const revoked = d.revokedLicensesCount ?? d.revokedSeatsCount ?? 0;
+          return `Offboarded ${d.targetUserName || d.offboardedUserName || "user"} (reclaimed ${reclaimed} assets, revoked ${revoked} licenses)`;
         }
-        return `Changed status of user ${d.targetUserName || d.targetUserEmail || "account"}`;
+        if (d.event === "USER_REACTIVATED") {
+          return `Reactivated account for user ${d.name || d.email || "user"}`;
+        }
+        return `Changed status of user ${d.targetUserName || d.name || d.targetUserEmail || "account"}`;
       }
       if (entityType === "HardwareAsset") {
         const tag = d.assetTag || "Hardware asset";
@@ -106,7 +109,13 @@ export function formatAuditSummary(log: AuditLogLike): string {
         return `Created SaaS license "${d.name || ""}" with ${d.totalSeats || 1} seats`;
       }
       if (entityType === "User") {
-        return `Created user account for ${d.name || d.email || "new user"}`;
+        return `Created user account for ${d.name || d.email || "new user"} (${d.role || "EMPLOYEE"})`;
+      }
+      if (entityType === "Department") {
+        return `Created department "${d.name}" (${d.code}) with $${Number(d.monthlyBudget || 0).toLocaleString()} budget`;
+      }
+      if (entityType === "Vendor") {
+        return `Registered vendor "${d.name}"${d.contactName ? ` (Contact: ${d.contactName})` : ""}`;
       }
       if (entityType === "MaintenanceLog") {
         return `Created maintenance ticket "${d.ticketTitle || "Ticket"}" for ${d.assetTag || "asset"}`;
@@ -131,7 +140,16 @@ export function formatAuditSummary(log: AuditLogLike): string {
         return `Updated license "${d.name || ""}"${seatsChange}`;
       }
       if (entityType === "User") {
-        return `Updated profile for ${d.name || d.email || "user"}`;
+        const roleChange = d.oldRole && d.newRole && d.oldRole !== d.newRole
+          ? ` (role: ${d.oldRole} → ${d.newRole})`
+          : "";
+        return `Updated user ${d.name || d.email || "profile"}${roleChange}`;
+      }
+      if (entityType === "Department") {
+        return `Updated department "${d.newName || d.name || ""}"`;
+      }
+      if (entityType === "Vendor") {
+        return `Updated vendor details for "${d.newName || d.name || ""}"`;
       }
       return `Updated ${entityType}`;
     }
@@ -143,6 +161,12 @@ export function formatAuditSummary(log: AuditLogLike): string {
       if (entityType === "SaaSLicense") {
         const seats = d.deletedSeatsCount ? ` (revoked ${d.deletedSeatsCount} seats)` : "";
         return `Deleted SaaS license "${d.name || ""}"${seats}`;
+      }
+      if (entityType === "Department") {
+        return `Deleted department "${d.name}" (${d.code})`;
+      }
+      if (entityType === "Vendor") {
+        return `Deleted vendor "${d.name}"`;
       }
       return `Deleted ${entityType}${d.name || d.assetTag ? ` (${d.name || d.assetTag})` : ""}`;
     }

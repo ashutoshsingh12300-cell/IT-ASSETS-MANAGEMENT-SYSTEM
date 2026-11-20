@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Laptop,
   KeyRound,
@@ -13,8 +14,16 @@ import {
   ShieldAlert,
   ArrowRight,
   ExternalLink,
+  UserPlus,
+  Edit2,
+  RotateCcw,
 } from "lucide-react";
 import { OffboardModal } from "./offboard-modal";
+import {
+  CreateUserModal,
+  EditUserModal,
+  ReactivateUserModal,
+} from "./user-modals";
 
 interface UserItem {
   id: string;
@@ -26,7 +35,7 @@ interface UserItem {
   department: {
     id: string;
     name: string;
-    code: string;
+    code?: string;
   } | null;
   assignedAssetsCount: number;
   licenseSeatsCount: number;
@@ -49,14 +58,23 @@ interface UserItem {
 interface UserTableProps {
   users: UserItem[];
   departments: { id: string; name: string }[];
+  isAdmin?: boolean;
 }
 
-export function UserTable({ users, departments }: UserTableProps) {
+export function UserTable({
+  users,
+  departments,
+  isAdmin = false,
+}: UserTableProps) {
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDept, setSelectedDept] = useState("ALL");
   const [custodyFilter, setCustodyFilter] = useState<"ALL" | "WITH_CUSTODY" | "CLEAN">("ALL");
 
-  // State for active offboarding modal
+  // Modals state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editTargetUser, setEditTargetUser] = useState<UserItem | null>(null);
+  const [reactivateTargetUser, setReactivateTargetUser] = useState<UserItem | null>(null);
   const [offboardTargetUser, setOffboardTargetUser] = useState<UserItem | null>(null);
 
   // Filtered users
@@ -151,6 +169,17 @@ export function UserTable({ users, departments }: UserTableProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Add User</span>
+            </button>
+          )}
+
           {/* Department filter */}
           <select
             value={selectedDept}
@@ -206,9 +235,6 @@ export function UserTable({ users, departments }: UserTableProps) {
                 </tr>
               ) : (
                 filteredUsers.map((u) => {
-                  const hasCustody =
-                    u.assignedAssetsCount > 0 || u.licenseSeatsCount > 0;
-
                   return (
                     <tr
                       key={u.id}
@@ -226,12 +252,19 @@ export function UserTable({ users, departments }: UserTableProps) {
                               .toUpperCase()}
                           </div>
                           <div>
-                            <Link
-                              href={`/users/${u.id}`}
-                              className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                            >
-                              {u.name}
-                            </Link>
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/users/${u.id}`}
+                                className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                              >
+                                {u.name}
+                              </Link>
+                              {u.isActive === false && (
+                                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-400 border border-red-200 dark:border-red-800">
+                                  Inactive
+                                </span>
+                              )}
+                            </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400">
                               {u.email}
                             </div>
@@ -286,24 +319,49 @@ export function UserTable({ users, departments }: UserTableProps) {
 
                       {/* Actions */}
                       <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Link
                             href={`/users/${u.id}`}
-                            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
                           >
                             <span>Manage</span>
                             <ArrowRight className="h-3 w-3" />
                           </Link>
 
-                          {hasCustody && u.isActive && (
-                            <button
-                              onClick={() => setOffboardTargetUser(u)}
-                              title="Deactivate and Reclaim All Assets"
-                              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors flex items-center gap-1"
-                            >
-                              <UserX className="h-3.5 w-3.5" />
-                              <span>Deactivate</span>
-                            </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setEditTargetUser(u)}
+                                title="Edit Role, Department or Title"
+                                className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                              >
+                                <Edit2 className="h-3 w-3" />
+                                <span>Edit</span>
+                              </button>
+
+                              {u.isActive === false ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setReactivateTargetUser(u)}
+                                  title="Reactivate Account"
+                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  <span>Reactivate</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setOffboardTargetUser(u)}
+                                  title="Deactivate and Reclaim All Assets"
+                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors flex items-center gap-1"
+                                >
+                                  <UserX className="h-3.5 w-3.5" />
+                                  <span>Deactivate</span>
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -315,6 +373,54 @@ export function UserTable({ users, departments }: UserTableProps) {
           </table>
         </div>
       </div>
+
+      {/* Create User Modal (Admin only) */}
+      {isAdmin && (
+        <CreateUserModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          departments={departments}
+          onCreated={() => {
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* Edit User Modal (Admin only) */}
+      {isAdmin && editTargetUser && (
+        <EditUserModal
+          isOpen={!!editTargetUser}
+          onClose={() => setEditTargetUser(null)}
+          user={{
+            id: editTargetUser.id,
+            name: editTargetUser.name,
+            email: editTargetUser.email,
+            role: editTargetUser.role,
+            jobTitle: editTargetUser.jobTitle,
+            departmentId: editTargetUser.department?.id || null,
+          }}
+          departments={departments}
+          onUpdated={() => {
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* Reactivate User Modal (Admin only) */}
+      {isAdmin && reactivateTargetUser && (
+        <ReactivateUserModal
+          isOpen={!!reactivateTargetUser}
+          onClose={() => setReactivateTargetUser(null)}
+          user={{
+            id: reactivateTargetUser.id,
+            name: reactivateTargetUser.name,
+            email: reactivateTargetUser.email,
+          }}
+          onReactivated={() => {
+            router.refresh();
+          }}
+        />
+      )}
 
       {/* Offboarding Modal if user clicked row action */}
       {offboardTargetUser && (
@@ -333,6 +439,7 @@ export function UserTable({ users, departments }: UserTableProps) {
           licenseSeats={offboardTargetUser.licenseSeats}
           onCompleted={() => {
             setOffboardTargetUser(null);
+            router.refresh();
           }}
         />
       )}

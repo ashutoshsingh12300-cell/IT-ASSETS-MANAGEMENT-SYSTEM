@@ -92,7 +92,11 @@ export default async function UsersDirectoryPage() {
         </div>
 
         {/* User Directory Table with Filters and Offboard Modal */}
-        <UserTable users={serializedUsers} departments={departments} />
+        <UserTable
+          users={serializedUsers}
+          departments={departments}
+          isAdmin={role === "ADMIN"}
+        />
       </main>
     </div>
   );

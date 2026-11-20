@@ -286,6 +286,8 @@ export function AuditTable({
               <option value="SaaSLicense">SaaS License</option>
               <option value="LicenseSeat">License Seat</option>
               <option value="User">User</option>
+              <option value="Department">Department</option>
+              <option value="Vendor">Vendor</option>
               <option value="MaintenanceLog">Maintenance Ticket</option>
             </select>
           </div>

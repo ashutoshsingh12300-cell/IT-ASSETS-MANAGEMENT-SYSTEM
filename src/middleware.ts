@@ -8,7 +8,10 @@ export default withAuth(
     const role = token?.role;
 
     // Admin-only routes
-    if (pathname.startsWith("/admin") && role !== "ADMIN") {
+    if (
+      (pathname.startsWith("/admin") || pathname.startsWith("/departments")) &&
+      role !== "ADMIN"
+    ) {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
@@ -23,6 +26,7 @@ export default withAuth(
       (pathname.startsWith("/licenses") ||
         pathname.startsWith("/maintenance") ||
         pathname.startsWith("/audit") ||
+        pathname.startsWith("/vendors") ||
         pathname.startsWith("/users")) &&
       role !== "ADMIN" &&
       role !== "IT_MANAGER"
@@ -65,6 +69,8 @@ export const config = {
     "/account/:path*",
     "/maintenance/:path*",
     "/audit/:path*",
+    "/departments/:path*",
+    "/vendors/:path*",
     "/admin/:path*",
     "/login",
   ],
