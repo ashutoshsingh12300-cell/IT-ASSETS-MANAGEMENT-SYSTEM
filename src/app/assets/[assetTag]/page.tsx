@@ -6,6 +6,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { AssetDetailView } from "@/components/assets/asset-detail-view";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { UserRole } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,10 @@ export default async function AssetPage({ params }: AssetPageProps) {
         },
       },
       maintenanceLogs: {
+        include: {
+          reportedBy: { select: { id: true, name: true, email: true } },
+          performedBy: { select: { id: true, name: true, email: true } },
+        },
         orderBy: { startDate: "desc" },
       },
     },
@@ -78,13 +83,14 @@ export default async function AssetPage({ params }: AssetPageProps) {
     );
   }
 
-  // Fetch users, vendors, and departments for modals if Admin or Manager
+  // Fetch users, vendors, departments, and IT technicians for modals if Admin or Manager
   let users: any[] = [];
   let vendors: any[] = [];
   let departments: any[] = [];
+  let itUsers: any[] = [];
 
   if (isAdminOrManager) {
-    const [u, v, d] = await Promise.all([
+    const [u, v, d, it] = await Promise.all([
       prisma.user.findMany({
         where: { isActive: true },
         select: {
@@ -97,6 +103,11 @@ export default async function AssetPage({ params }: AssetPageProps) {
       }),
       prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
       prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.user.findMany({
+        where: { role: { in: [UserRole.ADMIN, UserRole.IT_MANAGER] }, isActive: true },
+        select: { id: true, name: true, email: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
     users = u.map((user) => ({
@@ -107,7 +118,23 @@ export default async function AssetPage({ params }: AssetPageProps) {
     }));
     vendors = v;
     departments = d;
+    itUsers = it;
   }
+
+  const maintenanceTicketIds = asset.maintenanceLogs.map((m) => m.id);
+  const recentAuditLogs = await prisma.auditLog.findMany({
+    where: {
+      OR: [
+        { entityId: asset.id },
+        { entityId: { in: maintenanceTicketIds } },
+      ],
+    },
+    take: 10,
+    orderBy: { createdAt: "desc" },
+    include: {
+      actor: { select: { name: true, email: true } },
+    },
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -116,9 +143,12 @@ export default async function AssetPage({ params }: AssetPageProps) {
         <AssetDetailView
           asset={asset}
           isAdminOrManager={isAdminOrManager}
+          currentUserId={session.user.id}
           users={users}
           vendors={vendors}
           departments={departments}
+          itUsers={itUsers}
+          recentAuditLogs={JSON.parse(JSON.stringify(recentAuditLogs))}
         />
       </main>
     </div>

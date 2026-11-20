@@ -1,0 +1,569 @@
+"use client";
+
+import { useState } from "react";
+import { Modal } from "@/components/ui/modal";
+import { MaintenanceStatus, MaintenanceType } from "@prisma/client";
+import {
+  createMaintenanceTicket,
+  reportIssueByEmployee,
+  updateMaintenanceStatus,
+} from "@/actions/maintenance";
+import { useCurrency } from "@/providers/currency-provider";
+import { Loader2, AlertCircle, Wrench, ShieldAlert, CheckCircle2 } from "lucide-react";
+
+interface AssetOption {
+  id: string;
+  assetTag: string;
+  model: string;
+}
+
+interface UserOption {
+  id: string;
+  name: string;
+  email: string;
+}
+
+// ============================================================================
+// 1. LOG MAINTENANCE MODAL (Admin & IT Manager)
+// ============================================================================
+interface LogMaintenanceModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  assets: AssetOption[];
+  itUsers: UserOption[];
+  preselectedAssetId?: string;
+  onSuccess?: () => void;
+}
+
+export function LogMaintenanceModal({
+  isOpen,
+  onClose,
+  assets,
+  itUsers,
+  preselectedAssetId,
+  onSuccess,
+}: LogMaintenanceModalProps) {
+  const { rate } = useCurrency();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const todayStr = new Date().toISOString().split("T")[0];
+
+  const [assetId, setAssetId] = useState(preselectedAssetId || (assets[0]?.id ?? ""));
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [type, setType] = useState<MaintenanceType>(MaintenanceType.REPAIR);
+  const [costUSD, setCostUSD] = useState<string>("");
+  const [startDate, setStartDate] = useState(todayStr);
+  const [performedById, setPerformedById] = useState("");
+
+  const numCost = parseFloat(costUSD) || 0;
+  const inrPreview = numCost * rate;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await createMaintenanceTicket({
+      assetId: preselectedAssetId || assetId,
+      title,
+      description,
+      type,
+      cost: numCost > 0 ? numCost : null,
+      startDate,
+      performedById: performedById || null,
+    });
+
+    if (!res.success) {
+      setError(res.error || "Failed to create maintenance ticket");
+      setLoading(false);
+    } else {
+      setLoading(false);
+      setTitle("");
+      setDescription("");
+      setCostUSD("");
+      onClose();
+      if (onSuccess) onSuccess();
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Log Hardware Maintenance"
+      description="Record a diagnostic, repair, inspection, or upgrade ticket. The asset will be set to IN MAINTENANCE while keeping its custodian."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        {error && (
+          <div className="p-3 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Asset Selection (if not preselected) */}
+        {!preselectedAssetId && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Hardware Asset <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={assetId}
+              onChange={(e) => setAssetId(e.target.value)}
+              required
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {assets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.assetTag} — {a.model}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Title */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Maintenance Title <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Battery replacement & diagnostics"
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Description */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Description &amp; Problem Details <span className="text-red-500">*</span>
+          </label>
+          <textarea
+            required
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Provide technician instructions or failure details..."
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Type & Start Date */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Maintenance Type <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value as MaintenanceType)}
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value={MaintenanceType.REPAIR}>REPAIR</option>
+              <option value={MaintenanceType.PREVENTATIVE}>PREVENTATIVE</option>
+              <option value={MaintenanceType.UPGRADE}>UPGRADE</option>
+              <option value={MaintenanceType.INSPECTION}>INSPECTION</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Start Date <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              required
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        {/* Cost (USD) with INR Live Preview */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Estimated / Incurred Cost (USD)
+          </label>
+          <div className="relative">
+            <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={costUSD}
+              onChange={(e) => setCostUSD(e.target.value)}
+              placeholder="0.00"
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+            />
+          </div>
+          {numCost > 0 && (
+            <p className="text-[11px] text-slate-500 flex items-center gap-1">
+              <span>Live currency preview:</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400 font-mono">
+                ≈ ₹{inrPreview.toLocaleString("en-IN", { maximumFractionDigits: 2 })} INR
+              </span>
+            </p>
+          )}
+        </div>
+
+        {/* Performed By (IT Technician) */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Assigned Technician / IT Staff
+          </label>
+          <select
+            value={performedById}
+            onChange={(e) => setPerformedById(e.target.value)}
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">-- Unassigned (External / General Queue) --</option>
+            {itUsers.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.email})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Actions */}
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
+            <span>Log Maintenance Ticket</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ============================================================================
+// 2. EMPLOYEE REPORT ISSUE MODAL
+// ============================================================================
+interface ReportIssueModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  asset: {
+    id: string;
+    assetTag: string;
+    model: string;
+  };
+  onSuccess?: () => void;
+}
+
+export function ReportIssueModal({
+  isOpen,
+  onClose,
+  asset,
+  onSuccess,
+}: ReportIssueModalProps) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [type, setType] = useState<MaintenanceType>(MaintenanceType.REPAIR);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await reportIssueByEmployee({
+      assetId: asset.id,
+      title,
+      description,
+      type,
+    });
+
+    if (!res.success) {
+      setError(res.error || "Failed to submit issue report");
+      setLoading(false);
+    } else {
+      setLoading(false);
+      setTitle("");
+      setDescription("");
+      onClose();
+      if (onSuccess) onSuccess();
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Report Hardware Issue"
+      description={`Submit a technical failure or service request for your assigned device (${asset.assetTag} - ${asset.model}).`}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        {error && (
+          <div className="p-3 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>
+            Reporting an issue flags this device as <strong>IN MAINTENANCE</strong> for the IT team to inspect.
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Issue Summary <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Screen flickering or battery drains within 30 min"
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Problem Description <span className="text-red-500">*</span>
+          </label>
+          <textarea
+            required
+            rows={4}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe when the issue occurs and any symptoms noticed..."
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Request Type
+          </label>
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as MaintenanceType)}
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value={MaintenanceType.REPAIR}>REPAIR (Broken / malfunctioning hardware)</option>
+            <option value={MaintenanceType.INSPECTION}>INSPECTION (Routine health check)</option>
+            <option value={MaintenanceType.UPGRADE}>UPGRADE (RAM, SSD, or OS update)</option>
+          </select>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
+            <span>Submit Ticket to IT</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ============================================================================
+// 3. UPDATE TICKET STATUS MODAL (Admin & IT Manager)
+// ============================================================================
+interface UpdateStatusModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  ticket: any | null;
+  onSuccess?: () => void;
+}
+
+export function UpdateTicketStatusModal({
+  isOpen,
+  onClose,
+  ticket,
+  onSuccess,
+}: UpdateStatusModalProps) {
+  const { rate } = useCurrency();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [status, setStatus] = useState<MaintenanceStatus>(
+    ticket?.status || MaintenanceStatus.IN_PROGRESS
+  );
+  const [costUSD, setCostUSD] = useState<string>(ticket?.cost ? String(ticket.cost) : "");
+  const [notes, setNotes] = useState("");
+
+  if (!ticket) return null;
+
+  const numCost = parseFloat(costUSD) || 0;
+  const inrPreview = numCost * rate;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await updateMaintenanceStatus(
+      ticket.id,
+      status,
+      numCost > 0 ? numCost : ticket.cost ? Number(ticket.cost) : null,
+      notes || null
+    );
+
+    if (!res.success) {
+      setError(res.error || "Failed to update ticket status");
+      setLoading(false);
+    } else {
+      setLoading(false);
+      onClose();
+      if (onSuccess) onSuccess();
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Update Maintenance Ticket"
+      description={`Update status for ticket "${ticket.title}" (${ticket.asset?.assetTag}). Completing returns device to its custodian or storage.`}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        {error && (
+          <div className="p-3 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Current Info */}
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl text-xs space-y-1">
+          <div className="flex justify-between font-mono">
+            <span className="text-slate-500">Asset:</span>
+            <span className="font-bold text-slate-800 dark:text-slate-200">
+              {ticket.asset?.assetTag} ({ticket.asset?.model})
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Current Status:</span>
+            <span className="font-semibold text-amber-600">{ticket.status}</span>
+          </div>
+        </div>
+
+        {/* Status Selection */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Target Status <span className="text-red-500">*</span>
+          </label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as MaintenanceStatus)}
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
+          >
+            <option value={MaintenanceStatus.SCHEDULED}>SCHEDULED</option>
+            <option value={MaintenanceStatus.IN_PROGRESS}>IN PROGRESS</option>
+            <option value={MaintenanceStatus.COMPLETED}>COMPLETED (Resolved &amp; Returned)</option>
+            <option value={MaintenanceStatus.CANCELLED}>CANCELLED</option>
+          </select>
+        </div>
+
+        {/* Final Cost Input */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Final Repair / Incurred Cost (USD)
+          </label>
+          <div className="relative">
+            <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={costUSD}
+              onChange={(e) => setCostUSD(e.target.value)}
+              placeholder="0.00"
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+            />
+          </div>
+          {numCost > 0 && (
+            <p className="text-[11px] text-slate-500 flex items-center gap-1">
+              <span>Equivalent INR:</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400 font-mono">
+                ≈ ₹{inrPreview.toLocaleString("en-IN", { maximumFractionDigits: 2 })} INR
+              </span>
+            </p>
+          )}
+        </div>
+
+        {/* Resolution Notes */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Resolution Notes
+          </label>
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Cleaned fan, replaced battery, hardware diagnostics passed."
+            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Notice on completion */}
+        {status === MaintenanceStatus.COMPLETED && (
+          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              Marking as completed sets the completion timestamp and returns the device to{" "}
+              {ticket.asset?.assignedToId ? "ASSIGNED (to current custodian)" : "IN STORAGE (Locker B)"}{" "}
+              if no other open tickets remain.
+            </span>
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
+            <span>Update Status</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

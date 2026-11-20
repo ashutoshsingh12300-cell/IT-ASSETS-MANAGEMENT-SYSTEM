@@ -25,9 +25,11 @@ import {
   Building2,
   HardDrive,
   Users,
+  Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { MaintenanceStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +149,15 @@ export default async function DashboardPage() {
                           {asset.assignedDate ? new Date(asset.assignedDate).toLocaleDateString() : "Active"}
                         </span>
                       </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <Link
+                          href={`/assets/${asset.assetTag}`}
+                          className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
+                        >
+                          <Wrench className="h-3.5 w-3.5" />
+                          <span>Report Hardware Issue &rarr;</span>
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -221,7 +232,7 @@ export default async function DashboardPage() {
   // =========================================================================
   // 2. ADMIN & IT MANAGER VIEW: Company-wide Analytics & KPI Charts
   // =========================================================================
-  const [totalAssets, assignedAssetsCount, assetCostAgg, licenses, departments] =
+  const [totalAssets, assignedAssetsCount, assetCostAgg, licenses, departments, openTicketsCount] =
     await Promise.all([
       prisma.hardwareAsset.count(),
       prisma.hardwareAsset.count({ where: { status: "ASSIGNED" } }),
@@ -235,6 +246,11 @@ export default async function DashboardPage() {
       }),
       prisma.department.findMany({
         orderBy: { code: "asc" },
+      }),
+      prisma.maintenanceLog.count({
+        where: {
+          status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+        },
       }),
     ]);
 
@@ -355,8 +371,8 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* 4 Required KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 5 Required KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* 1. Total Assets */}
           <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
@@ -389,7 +405,28 @@ export default async function DashboardPage() {
             </p>
           </div>
 
-          {/* 3. Total Monthly SaaS Spend */}
+          {/* 3. Open Maintenance Tickets */}
+          <Link
+            href="/maintenance"
+            className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2 hover:border-amber-400 dark:hover:border-amber-500 transition-colors block group"
+          >
+            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
+              <span className="group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                Open Maintenance
+              </span>
+              <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                <Wrench className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+              {openTicketsCount}
+            </p>
+            <p className="text-xs text-slate-500">
+              Active repairs &amp; scheduled inspections
+            </p>
+          </Link>
+
+          {/* 4. Total Monthly SaaS Spend */}
           <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
               <span>Total Monthly SaaS Spend</span>
@@ -405,7 +442,7 @@ export default async function DashboardPage() {
             </p>
           </div>
 
-          {/* 4. Total Hardware Purchase Cost */}
+          {/* 5. Total Hardware Purchase Cost */}
           <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
               <span>Total Hardware Cost</span>

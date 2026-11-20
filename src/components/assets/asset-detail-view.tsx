@@ -12,6 +12,11 @@ import {
   StatusChangeModal,
   DeleteAssetModal,
 } from "@/components/assets/asset-modals";
+import {
+  LogMaintenanceModal,
+  ReportIssueModal,
+  UpdateTicketStatusModal,
+} from "@/components/maintenance/maintenance-modals";
 import { useCurrency } from "@/providers/currency-provider";
 import {
   ArrowLeft,
@@ -34,22 +39,29 @@ import {
   HardDrive,
   DollarSign,
   Tag,
+  History,
 } from "lucide-react";
 
 interface AssetDetailViewProps {
   asset: any;
   isAdminOrManager: boolean;
+  currentUserId?: string;
   users: { id: string; name: string; email: string; departmentName?: string }[];
   vendors: { id: string; name: string }[];
   departments: { id: string; name: string }[];
+  itUsers?: { id: string; name: string; email: string }[];
+  recentAuditLogs?: any[];
 }
 
 export function AssetDetailView({
   asset,
   isAdminOrManager,
+  currentUserId,
   users,
   vendors,
   departments,
+  itUsers = [],
+  recentAuditLogs = [],
 }: AssetDetailViewProps) {
   const { format } = useCurrency();
   const [copied, setCopied] = useState(false);
@@ -60,6 +72,14 @@ export function AssetDetailView({
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isLogMaintenanceOpen, setIsLogMaintenanceOpen] = useState(false);
+  const [isReportIssueOpen, setIsReportIssueOpen] = useState(false);
+  const [ticketForUpdate, setTicketForUpdate] = useState<any | null>(null);
+
+  const totalMaintenanceCost = (asset.maintenanceLogs || []).reduce(
+    (acc: number, log: any) => acc + (Number(log.cost) || 0),
+    0
+  );
 
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const assetUrl = `${origin}/assets/${asset.assetTag}`;
@@ -122,6 +142,14 @@ export function AssetDetailView({
             )}
 
             <button
+              onClick={() => setIsLogMaintenanceOpen(true)}
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5 transition-colors"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              <span>Log Maintenance</span>
+            </button>
+
+            <button
               onClick={() => setIsStatusModalOpen(true)}
               className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5"
             >
@@ -143,6 +171,18 @@ export function AssetDetailView({
               title="Delete Asset"
             >
               <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {!isAdminOrManager && asset.assignedToId === currentUserId && (
+          <div>
+            <button
+              onClick={() => setIsReportIssueOpen(true)}
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5 transition-colors"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              <span>Report Hardware Issue</span>
             </button>
           </div>
         )}
@@ -252,11 +292,18 @@ export function AssetDetailView({
               Procurement &amp; Warranty
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
                 <span className="text-slate-400">Purchase Cost</span>
                 <p className="text-base font-bold text-slate-900 dark:text-white font-mono">
                   {format(Number(asset.purchaseCost))}
+                </p>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
+                <span className="text-slate-400">Total Maintenance</span>
+                <p className="text-base font-bold text-amber-600 dark:text-amber-400 font-mono">
+                  {format(totalMaintenanceCost)}
                 </p>
               </div>
 
@@ -285,33 +332,114 @@ export function AssetDetailView({
 
           {/* Maintenance History */}
           <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-amber-500" />
                 Maintenance &amp; Diagnostics History ({asset.maintenanceLogs?.length || 0})
               </h2>
+
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-500">
+                  Total Spent: <strong className="font-mono text-slate-900 dark:text-white">{format(totalMaintenanceCost)}</strong>
+                </span>
+
+                {isAdminOrManager ? (
+                  <button
+                    onClick={() => setIsLogMaintenanceOpen(true)}
+                    className="px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                  >
+                    + Log Maintenance
+                  </button>
+                ) : asset.assignedToId === currentUserId ? (
+                  <button
+                    onClick={() => setIsReportIssueOpen(true)}
+                    className="px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                  >
+                    + Report Issue
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             {asset.maintenanceLogs && asset.maintenanceLogs.length > 0 ? (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {asset.maintenanceLogs.map((log: any) => (
-                  <div key={log.id} className="py-3 space-y-1">
-                    <div className="flex items-center justify-between">
+                  <div key={log.id} className="py-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">{log.title}</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800">
-                        {log.status}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800">
+                          {log.status}
+                        </span>
+                        {isAdminOrManager && (
+                          <button
+                            onClick={() => setTicketForUpdate(log)}
+                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            Update &rarr;
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-slate-500">{log.description}</p>
-                    <div className="flex justify-between text-[11px] text-slate-400 pt-1">
-                      <span>Type: {log.type} {log.cost ? `• Cost: ${format(Number(log.cost))}` : ""}</span>
+                    <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-400 pt-1">
+                      <span>
+                        Type: <strong className="text-slate-700 dark:text-slate-300">{log.type}</strong>
+                        {log.cost !== null && log.cost !== undefined ? ` • Cost: ${format(Number(log.cost))}` : ""}
+                      </span>
                       <span>Started: {new Date(log.startDate).toLocaleDateString()}</span>
+                      {log.performedBy && <span>Tech: {log.performedBy.name}</span>}
+                      {log.reportedBy && <span>Reported: {log.reportedBy.name}</span>}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-xs text-slate-400 italic">No maintenance tickets recorded for this device.</p>
+            )}
+          </div>
+
+          {/* Audit History Log for this Asset */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <History className="h-4 w-4 text-slate-500" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Audit Trail &amp; Activity Log
+              </h2>
+            </div>
+
+            {recentAuditLogs.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No audit records logged for this asset.</p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {recentAuditLogs.map((log: any) => (
+                  <div key={log.id} className="py-2.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
+                          log.action === "MAINTENANCE"
+                            ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        {log.action}
+                      </span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {log.entityType}
+                      </span>
+                      {log.details?.event && (
+                        <span className="text-slate-500">&bull; {log.details.event}</span>
+                      )}
+                      {log.details?.title && (
+                        <span className="text-slate-500">&bull; {log.details.title}</span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 whitespace-nowrap">
+                      {new Date(log.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -429,8 +557,29 @@ export function AssetDetailView({
             onClose={() => setIsDeleteModalOpen(false)}
             asset={asset}
           />
+
+          <LogMaintenanceModal
+            isOpen={isLogMaintenanceOpen}
+            onClose={() => setIsLogMaintenanceOpen(false)}
+            assets={[{ id: asset.id, assetTag: asset.assetTag, model: asset.model }]}
+            itUsers={itUsers}
+            preselectedAssetId={asset.id}
+          />
+
+          <UpdateTicketStatusModal
+            isOpen={!!ticketForUpdate}
+            onClose={() => setTicketForUpdate(null)}
+            ticket={ticketForUpdate}
+          />
         </>
       )}
+
+      {/* Employee Report Issue Modal */}
+      <ReportIssueModal
+        isOpen={isReportIssueOpen}
+        onClose={() => setIsReportIssueOpen(false)}
+        asset={{ id: asset.id, assetTag: asset.assetTag, model: asset.model }}
+      />
     </div>
   );
 }
