@@ -97,6 +97,16 @@ export function Navbar() {
               >
                 Employees &amp; Offboarding
               </Link>
+              <Link
+                href="/audit"
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  pathname.startsWith("/audit")
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Audit Logs
+              </Link>
             </nav>
           )}
         </div>

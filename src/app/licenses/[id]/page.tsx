@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/layout/navbar";
 import { LicenseDetail } from "@/components/licenses/license-detail";
 import { SeatStatus } from "@prisma/client";
+import { formatAuditSummary } from "@/lib/audit-format";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,31 @@ export default async function LicenseDetailPage({ params }: LicenseDetailPagePro
     departmentName: u.department?.name,
   }));
 
+  const rawAuditLogs = await prisma.auditLog.findMany({
+    where: {
+      OR: [
+        { entityId: license.id },
+        { details: { path: ["licenseId"], equals: license.id } },
+      ],
+    },
+    take: 20,
+    orderBy: { createdAt: "desc" },
+    include: {
+      actor: { select: { id: true, name: true, email: true, role: true } },
+    },
+  });
+
+  const recentAuditLogs = rawAuditLogs.map((log) => ({
+    id: log.id,
+    createdAt: log.createdAt.toISOString(),
+    action: log.action,
+    entityType: log.entityType,
+    entityId: log.entityId,
+    details: log.details,
+    actor: log.actor,
+    summary: formatAuditSummary(log),
+  }));
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
@@ -86,6 +112,7 @@ export default async function LicenseDetailPage({ params }: LicenseDetailPagePro
           availableUsers={mappedAvailableUsers}
           vendors={vendors}
           departments={departments}
+          recentAuditLogs={recentAuditLogs}
         />
       </main>
     </div>

@@ -7,6 +7,7 @@ import { AssetDetailView } from "@/components/assets/asset-detail-view";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { UserRole } from "@prisma/client";
+import { formatAuditSummary } from "@/lib/audit-format";
 
 export const dynamic = "force-dynamic";
 
@@ -122,19 +123,31 @@ export default async function AssetPage({ params }: AssetPageProps) {
   }
 
   const maintenanceTicketIds = asset.maintenanceLogs.map((m) => m.id);
-  const recentAuditLogs = await prisma.auditLog.findMany({
+  const rawAuditLogs = await prisma.auditLog.findMany({
     where: {
       OR: [
         { entityId: asset.id },
         { entityId: { in: maintenanceTicketIds } },
+        { details: { path: ["assetTag"], equals: asset.assetTag } },
       ],
     },
-    take: 10,
+    take: 20,
     orderBy: { createdAt: "desc" },
     include: {
-      actor: { select: { name: true, email: true } },
+      actor: { select: { id: true, name: true, email: true, role: true } },
     },
   });
+
+  const recentAuditLogs = rawAuditLogs.map((log) => ({
+    id: log.id,
+    createdAt: log.createdAt.toISOString(),
+    action: log.action,
+    entityType: log.entityType,
+    entityId: log.entityId,
+    details: log.details,
+    actor: log.actor,
+    summary: formatAuditSummary(log),
+  }));
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">

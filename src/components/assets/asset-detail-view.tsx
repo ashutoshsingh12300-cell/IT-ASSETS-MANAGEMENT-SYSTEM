@@ -399,46 +399,89 @@ export function AssetDetailView({
             )}
           </div>
 
-          {/* Audit History Log for this Asset */}
+          {/* Activity Timeline Section (last 20 entries) */}
           <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <History className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Audit Trail &amp; Activity Log
-              </h2>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-slate-500" />
+                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Activity
+                </h2>
+              </div>
+              <span className="text-[11px] font-medium text-slate-400">
+                Last {Math.min(20, recentAuditLogs.length)} {recentAuditLogs.length === 1 ? "entry" : "entries"}
+              </span>
             </div>
 
             {recentAuditLogs.length === 0 ? (
-              <p className="text-xs text-slate-400 italic">No audit records logged for this asset.</p>
+              <p className="text-xs text-slate-400 italic py-4 text-center">
+                No activity logged for this asset yet.
+              </p>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                {recentAuditLogs.map((log: any) => (
-                  <div key={log.id} className="py-2.5 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
+              <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
+                {recentAuditLogs.map((log: any) => {
+                  const actionColor =
+                    log.action === "ASSIGN"
+                      ? "bg-indigo-500"
+                      : log.action === "RETURN"
+                      ? "bg-amber-500"
+                      : log.action === "MAINTENANCE"
+                      ? "bg-orange-500"
+                      : log.action === "STATUS_CHANGE"
+                      ? "bg-purple-500"
+                      : log.action === "CREATE"
+                      ? "bg-emerald-500"
+                      : log.action === "DELETE"
+                      ? "bg-red-500"
+                      : "bg-blue-500";
+
+                  const badgeClass =
+                    log.action === "ASSIGN"
+                      ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800"
+                      : log.action === "RETURN"
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                      : log.action === "MAINTENANCE"
+                      ? "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800"
+                      : log.action === "STATUS_CHANGE"
+                      ? "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800"
+                      : log.action === "CREATE"
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                      : log.action === "DELETE"
+                      ? "bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800"
+                      : "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800";
+
+                  return (
+                    <div key={log.id} className="relative group text-xs">
+                      {/* Timeline dot */}
                       <span
-                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
-                          log.action === "MAINTENANCE"
-                            ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                        }`}
-                      >
-                        {log.action}
-                      </span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {log.entityType}
-                      </span>
-                      {log.details?.event && (
-                        <span className="text-slate-500">&bull; {log.details.event}</span>
-                      )}
-                      {log.details?.title && (
-                        <span className="text-slate-500">&bull; {log.details.title}</span>
-                      )}
+                        className={`absolute -left-6 top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${actionColor}`}
+                      />
+
+                      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 mb-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase tracking-wider ${badgeClass}`}
+                          >
+                            {log.action}
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {log.actor?.name || "System"}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          {new Date(log.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <p className="text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
+                        {log.summary ||
+                          (log.details?.event
+                            ? `${log.details.event} - ${log.details.title || ""}`
+                            : `${log.action} on ${log.entityType}`)}
+                      </p>
                     </div>
-                    <div className="text-[11px] text-slate-400 whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

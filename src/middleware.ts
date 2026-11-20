@@ -22,6 +22,7 @@ export default withAuth(
     if (
       (pathname.startsWith("/licenses") ||
         pathname.startsWith("/maintenance") ||
+        pathname.startsWith("/audit") ||
         pathname.startsWith("/users")) &&
       role !== "ADMIN" &&
       role !== "IT_MANAGER"
@@ -63,6 +64,7 @@ export const config = {
     "/users/:path*",
     "/account/:path*",
     "/maintenance/:path*",
+    "/audit/:path*",
     "/admin/:path*",
     "/login",
   ],
