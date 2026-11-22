@@ -172,6 +172,51 @@ export function AssetTable({
         ),
       },
       {
+        id: "warranty",
+        header: "Warranty",
+        cell: ({ row }) => {
+          const asset = row.original;
+          if (!asset.warrantyExpires) {
+            return <Badge variant="outline">No Warranty</Badge>;
+          }
+
+          const now = new Date();
+          const expiry = new Date(asset.warrantyExpires);
+          const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+          return (
+            <div className="space-y-1">
+              {daysLeft < 0 ? (
+                <Badge variant="destructive" className="font-bold">
+                  Expired
+                </Badge>
+              ) : daysLeft <= 60 ? (
+                <Badge variant="warning" className="font-bold">
+                  Expiring soon
+                </Badge>
+              ) : (
+                <Badge variant="success" className="font-bold">
+                  Active
+                </Badge>
+              )}
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                {expiry.toLocaleDateString()}
+                {daysLeft >= 0 && daysLeft <= 60 && (
+                  <span className="ml-1 text-amber-600 dark:text-amber-400 font-semibold">
+                    ({daysLeft}d)
+                  </span>
+                )}
+                {daysLeft < 0 && (
+                  <span className="ml-1 text-rose-600 dark:text-rose-400 font-semibold">
+                    ({Math.abs(daysLeft)}d ago)
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
         id: "actions",
         header: () => <span className="text-right block">Actions</span>,
         cell: ({ row }) => {
@@ -307,6 +352,21 @@ export function AssetTable({
         header: "Assigned Date",
         accessor: (a) =>
           a.assignedDate ? new Date(a.assignedDate).toISOString().split("T")[0] : "",
+      },
+      {
+        header: "Warranty Status",
+        accessor: (a) => {
+          if (!a.warrantyExpires) return "No Warranty";
+          const now = new Date();
+          const expiry = new Date(a.warrantyExpires);
+          const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+          return daysLeft < 0 ? "Expired" : daysLeft <= 60 ? "Expiring soon" : "Active";
+        },
+      },
+      {
+        header: "Warranty Expires",
+        accessor: (a) =>
+          a.warrantyExpires ? new Date(a.warrantyExpires).toISOString().split("T")[0] : "",
       },
       { header: "Location", accessor: (a) => a.location || "" },
       {

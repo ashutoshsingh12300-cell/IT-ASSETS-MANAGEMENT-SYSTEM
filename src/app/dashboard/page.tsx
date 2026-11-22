@@ -8,7 +8,7 @@ import {
   SeatUtilizationChart,
   WastedSpendChart,
 } from "@/components/dashboard/dashboard-charts";
-import { calculateMonthlyCost, getDaysUntilRenewal, isExpiringSoon } from "@/lib/validations/license";
+import { calculateMonthlyCost, getDaysUntilRenewal } from "@/lib/validations/license";
 import { getCurrency, getRate, formatMoney, DEFAULT_CURRENCY } from "@/lib/currency";
 import {
   Laptop,
@@ -20,7 +20,6 @@ import {
   Layers,
   ArrowRight,
   ExternalLink,
-  Shield,
   Clock,
   Building2,
   HardDrive,
@@ -29,7 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { MaintenanceStatus } from "@prisma/client";
+import { AssetStatus, MaintenanceStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -232,27 +231,69 @@ export default async function DashboardPage() {
   // =========================================================================
   // 2. ADMIN & IT MANAGER VIEW: Company-wide Analytics & KPI Charts
   // =========================================================================
-  const [totalAssets, assignedAssetsCount, assetCostAgg, licenses, departments, openTicketsCount] =
-    await Promise.all([
-      prisma.hardwareAsset.count(),
-      prisma.hardwareAsset.count({ where: { status: "ASSIGNED" } }),
-      prisma.hardwareAsset.aggregate({ _sum: { purchaseCost: true } }),
-      prisma.saaSLicense.findMany({
-        include: {
-          seats: { where: { status: "ACTIVE" } },
-          department: true,
-          vendor: true,
+  const now = new Date();
+  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const sixtyDaysFromNow = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const [
+    totalAssets,
+    assignedAssetsCount,
+    assetCostAgg,
+    licenses,
+    departments,
+    openTicketsCount,
+    warrantyExpiringSoon,
+    warrantyExpired,
+  ] = await Promise.all([
+    prisma.hardwareAsset.count(),
+    prisma.hardwareAsset.count({ where: { status: "ASSIGNED" } }),
+    prisma.hardwareAsset.aggregate({ _sum: { purchaseCost: true } }),
+    prisma.saaSLicense.findMany({
+      include: {
+        seats: { where: { status: "ACTIVE" } },
+        department: true,
+        vendor: true,
+      },
+    }),
+    prisma.department.findMany({
+      orderBy: { code: "asc" },
+    }),
+    prisma.maintenanceLog.count({
+      where: {
+        status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+      },
+    }),
+    // 1. Warranty expiring in 60 days (excluding RETIRED and DISPOSED assets), sorted by date
+    prisma.hardwareAsset.findMany({
+      where: {
+        status: { notIn: [AssetStatus.RETIRED, AssetStatus.DISPOSED] },
+        warrantyExpires: {
+          gte: now,
+          lte: sixtyDaysFromNow,
         },
-      }),
-      prisma.department.findMany({
-        orderBy: { code: "asc" },
-      }),
-      prisma.maintenanceLog.count({
-        where: {
-          status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+      },
+      include: {
+        department: true,
+        assignedTo: true,
+      },
+      orderBy: { warrantyExpires: "asc" },
+    }),
+    // 2. Warranty expired (excluding RETIRED and DISPOSED assets), sorted by date
+    prisma.hardwareAsset.findMany({
+      where: {
+        status: { notIn: [AssetStatus.RETIRED, AssetStatus.DISPOSED] },
+        warrantyExpires: {
+          lt: now,
         },
-      }),
-    ]);
+      },
+      include: {
+        department: true,
+        assignedTo: true,
+      },
+      orderBy: { warrantyExpires: "desc" },
+    }),
+  ]);
 
   // KPI Calculations
   const pctAssigned = totalAssets > 0 ? (assignedAssetsCount / totalAssets) * 100 : 0;
@@ -299,8 +340,6 @@ export default async function DashboardPage() {
   // -------------------------------------------------------------------------
   // Chart 3 Data: Wasted spend (seats with lastUsedAt > 30 days ago)
   // -------------------------------------------------------------------------
-  const now = new Date();
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   let totalWastedSpend = 0;
 
   const wastedSpendData = licenses
@@ -328,7 +367,6 @@ export default async function DashboardPage() {
   // -------------------------------------------------------------------------
   // Panel: Renewals due in 30 days (sorted by renewalDate ascending)
   // -------------------------------------------------------------------------
-  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   const renewalsDueIn30Days = licenses
     .filter((lic) => new Date(lic.renewalDate) <= thirtyDaysFromNow)
     .sort((a, b) => new Date(a.renewalDate).getTime() - new Date(b.renewalDate).getTime());
@@ -596,6 +634,170 @@ export default async function DashboardPage() {
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1"
               >
                 <span>View all SaaS subscriptions</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Warranty Alerts Section: Expiring in 60 Days & Expired Panels */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Panel 1: Warranty Expiring in 60 Days */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  Warranty Expiring in 60 Days ({warrantyExpiringSoon.length})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Active hardware assets with warranties ending within 60 days, sorted by date
+                </p>
+              </div>
+              {warrantyExpiringSoon.length > 0 && (
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900">
+                  Expiring Soon
+                </span>
+              )}
+            </div>
+
+            {warrantyExpiringSoon.length === 0 ? (
+              <div className="p-6 text-center text-slate-400 text-xs rounded-xl bg-slate-50/50 dark:bg-slate-800/30 border border-dashed border-slate-200 dark:border-slate-800">
+                No hardware warranties expiring in the next 60 days.
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                {warrantyExpiringSoon.map((asset) => {
+                  const daysLeft = Math.ceil(
+                    (new Date(asset.warrantyExpires!).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+                  );
+                  return (
+                    <div
+                      key={asset.id}
+                      className="py-3 flex items-center justify-between gap-4 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-lg transition-colors"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <Link
+                          href={`/assets/${asset.assetTag}`}
+                          className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 text-sm"
+                        >
+                          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                            {asset.assetTag}
+                          </span>
+                          <span className="truncate">{asset.model}</span>
+                          <ExternalLink className="h-3 w-3 opacity-40 shrink-0" />
+                        </Link>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                          <span>{asset.department?.name || "Corporate"}</span>
+                          <span>•</span>
+                          <span>
+                            {asset.assignedTo
+                              ? `Assigned: ${asset.assignedTo.name}`
+                              : `Status: ${asset.status.replace("_", " ")}`}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-xs text-slate-500 hidden sm:inline">
+                          {new Date(asset.warrantyExpires!).toLocaleDateString()}
+                        </span>
+                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          <span>{daysLeft}d left</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <Link
+                href="/assets"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1"
+              >
+                <span>View hardware inventory</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Panel 2: Warranty Expired */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-red-500" />
+                  Warranty Expired ({warrantyExpired.length})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Active assets with expired warranties (excluding retired and disposed), sorted by date
+                </p>
+              </div>
+              {warrantyExpired.length > 0 && (
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
+                  Expired
+                </span>
+              )}
+            </div>
+
+            {warrantyExpired.length === 0 ? (
+              <div className="p-6 text-center text-slate-400 text-xs rounded-xl bg-slate-50/50 dark:bg-slate-800/30 border border-dashed border-slate-200 dark:border-slate-800">
+                No active assets with expired warranties.
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                {warrantyExpired.map((asset) => {
+                  return (
+                    <div
+                      key={asset.id}
+                      className="py-3 flex items-center justify-between gap-4 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-lg transition-colors"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <Link
+                          href={`/assets/${asset.assetTag}`}
+                          className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 text-sm"
+                        >
+                          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                            {asset.assetTag}
+                          </span>
+                          <span className="truncate">{asset.model}</span>
+                          <ExternalLink className="h-3 w-3 opacity-40 shrink-0" />
+                        </Link>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                          <span>{asset.department?.name || "Corporate"}</span>
+                          <span>•</span>
+                          <span>
+                            {asset.assignedTo
+                              ? `Assigned: ${asset.assignedTo.name}`
+                              : `Status: ${asset.status.replace("_", " ")}`}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-xs text-slate-500 hidden sm:inline">
+                          Expired: {new Date(asset.warrantyExpires!).toLocaleDateString()}
+                        </span>
+                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900 flex items-center gap-1">
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>Expired</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <Link
+                href="/assets"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1"
+              >
+                <span>View hardware inventory</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

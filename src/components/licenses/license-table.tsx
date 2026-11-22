@@ -16,7 +16,6 @@ import {
   KeyRound,
   Search,
   Plus,
-  AlertTriangle,
   Calendar,
   ExternalLink,
   Pencil,
@@ -89,6 +88,18 @@ export function LicenseTable({
           ) / 100,
       },
       { header: "Currency", accessor: () => currency },
+      {
+        header: "Renewal",
+        accessor: (l) => {
+          const daysUntil = getDaysUntilRenewal(l.renewalDate);
+          return daysUntil < 0 ? "Overdue" : daysUntil <= 30 ? "Due soon" : "OK";
+        },
+      },
+      {
+        header: "Renewal Date",
+        accessor: (l) =>
+          l.renewalDate ? new Date(l.renewalDate).toISOString().split("T")[0] : "",
+      },
       { header: "Assigned Seats", accessor: (l) => l._count?.seats ?? l.seats?.length ?? 0 },
       { header: "Total Seats", accessor: (l) => l.totalSeats },
       {
@@ -186,7 +197,7 @@ export function LicenseTable({
                 <th className="px-5 py-3">Seat Occupancy</th>
                 <th className="px-5 py-3">Monthly Equivalent</th>
                 <th className="px-5 py-3">Billed Cycle</th>
-                <th className="px-5 py-3">Renewal Status</th>
+                <th className="px-5 py-3">Renewal</th>
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -209,7 +220,6 @@ export function LicenseTable({
                   );
 
                   const daysUntil = getDaysUntilRenewal(lic.renewalDate);
-                  const expiring = daysUntil <= 30 && daysUntil >= 0;
 
                   return (
                     <tr
@@ -293,21 +303,37 @@ export function LicenseTable({
                         </div>
                       </td>
 
-                      {/* Computed Renewal Status (Expiring Soon dynamically from renewalDate) */}
+                      {/* Computed Renewal Badge (Overdue, Due soon, OK computed dynamically from renewalDate) */}
                       <td className="px-5 py-4">
-                        {expiring ? (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                            <span>Expiring in {daysUntil}d</span>
-                          </div>
-                        ) : daysUntil < 0 ? (
-                          <Badge variant="destructive">Expired</Badge>
-                        ) : (
-                          <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                        <div className="space-y-1">
+                          {daysUntil < 0 ? (
+                            <Badge variant="destructive" className="font-bold">
+                              Overdue
+                            </Badge>
+                          ) : daysUntil <= 30 ? (
+                            <Badge variant="warning" className="font-bold">
+                              Due soon
+                            </Badge>
+                          ) : (
+                            <Badge variant="success" className="font-bold">
+                              OK
+                            </Badge>
+                          )}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <Calendar className="h-3 w-3 opacity-60" />
                             <span>{new Date(lic.renewalDate).toLocaleDateString()}</span>
+                            {daysUntil >= 0 && daysUntil <= 30 && (
+                              <span className="text-amber-600 dark:text-amber-400 font-semibold font-mono">
+                                ({daysUntil}d)
+                              </span>
+                            )}
+                            {daysUntil < 0 && (
+                              <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
+                                ({Math.abs(daysUntil)}d ago)
+                              </span>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
 
                       {/* Actions */}

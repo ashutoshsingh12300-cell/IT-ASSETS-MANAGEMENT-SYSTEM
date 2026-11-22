@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrency } from "@/providers/currency-provider";
 import { Currency } from "@/lib/currency";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function Navbar() {
   const { data: session } = useSession();
@@ -165,6 +166,9 @@ export function Navbar() {
               </button>
             </div>
           )}
+
+          {/* Notification Bell (Admin and IT Manager only) */}
+          {isAdminOrManager && <NotificationBell />}
 
           <div className="hidden sm:flex flex-col items-end text-right">
             <div className="flex items-center gap-2">
