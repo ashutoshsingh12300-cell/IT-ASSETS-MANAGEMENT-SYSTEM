@@ -9,6 +9,8 @@ import {
   updateMaintenanceStatus,
 } from "@/actions/maintenance";
 import { useCurrency } from "@/providers/currency-provider";
+import { useToast } from "@/components/ui/toast";
+import { maintenanceFormSchema, employeeReportSchema } from "@/lib/validations/maintenance";
 import { Loader2, AlertCircle, Wrench, ShieldAlert, CheckCircle2 } from "lucide-react";
 
 interface AssetOption {
@@ -44,8 +46,10 @@ export function LogMaintenanceModal({
   onSuccess,
 }: LogMaintenanceModalProps) {
   const { rate } = useCurrency();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const todayStr = new Date().toISOString().split("T")[0];
 
@@ -64,8 +68,9 @@ export function LogMaintenanceModal({
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors({});
 
-    const res = await createMaintenanceTicket({
+    const ticketData = {
       assetId: preselectedAssetId || assetId,
       title,
       description,
@@ -73,12 +78,42 @@ export function LogMaintenanceModal({
       cost: numCost > 0 ? numCost : null,
       startDate,
       performedById: performedById || null,
-    });
+    };
+
+    const validation = maintenanceFormSchema.safeParse(ticketData);
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your maintenance ticket fields.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    const res = await createMaintenanceTicket(ticketData);
 
     if (!res.success) {
       setError(res.error || "Failed to create maintenance ticket");
+      toast({
+        title: "Ticket Error",
+        description: res.error || "Failed to create maintenance ticket",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Ticket Created",
+        description: `Maintenance ticket "${title}" successfully logged. Asset set to IN MAINTENANCE.`,
+        variant: "success",
+      });
       setLoading(false);
       setTitle("");
       setDescription("");
@@ -135,8 +170,15 @@ export function LogMaintenanceModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Battery replacement & diagnostics"
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full text-xs rounded-lg border ${
+              fieldErrors.title
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-300 dark:border-slate-700"
+            } bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500`}
           />
+          {fieldErrors.title && (
+            <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.title}</p>
+          )}
         </div>
 
         {/* Description */}
@@ -150,8 +192,15 @@ export function LogMaintenanceModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Provide technician instructions or failure details..."
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full text-xs rounded-lg border ${
+              fieldErrors.description
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-300 dark:border-slate-700"
+            } bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500`}
           />
+          {fieldErrors.description && (
+            <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.description}</p>
+          )}
         </div>
 
         {/* Type & Start Date */}
@@ -181,8 +230,15 @@ export function LogMaintenanceModal({
               required
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full text-xs rounded-lg border ${
+                fieldErrors.startDate
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-300 dark:border-slate-700"
+              } bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500`}
             />
+            {fieldErrors.startDate && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.startDate}</p>
+            )}
           </div>
         </div>
 
@@ -200,9 +256,16 @@ export function LogMaintenanceModal({
               value={costUSD}
               onChange={(e) => setCostUSD(e.target.value)}
               placeholder="0.00"
-              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+              className={`w-full text-xs rounded-lg border ${
+                fieldErrors.cost
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-300 dark:border-slate-700"
+              } bg-white dark:bg-slate-900 pl-7 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono`}
             />
           </div>
+          {fieldErrors.cost && (
+            <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.cost}</p>
+          )}
           {numCost > 0 && (
             <p className="text-[11px] text-slate-500 flex items-center gap-1">
               <span>Live currency preview:</span>
@@ -277,6 +340,8 @@ export function ReportIssueModal({
 }: ReportIssueModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { toast } = useToast();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -286,18 +351,49 @@ export function ReportIssueModal({
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors({});
 
-    const res = await reportIssueByEmployee({
+    const reportData = {
       assetId: asset.id,
       title,
       description,
       type,
-    });
+    };
+
+    const validation = employeeReportSchema.safeParse(reportData);
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted problem details below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your issue report fields.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    const res = await reportIssueByEmployee(reportData);
 
     if (!res.success) {
       setError(res.error || "Failed to submit issue report");
+      toast({
+        title: "Report Failed",
+        description: res.error || "Failed to submit issue report",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Issue Reported",
+        description: `Ticket reported for ${asset.assetTag}. Device flagged as IN MAINTENANCE.`,
+        variant: "success",
+      });
       setLoading(false);
       setTitle("");
       setDescription("");
@@ -338,8 +434,15 @@ export function ReportIssueModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Screen flickering or battery drains within 30 min"
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full text-xs rounded-lg border ${
+              fieldErrors.title
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-300 dark:border-slate-700"
+            } bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500`}
           />
+          {fieldErrors.title && (
+            <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.title}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -352,8 +455,15 @@ export function ReportIssueModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe when the issue occurs and any symptoms noticed..."
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full text-xs rounded-lg border ${
+              fieldErrors.description
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-300 dark:border-slate-700"
+            } bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500`}
           />
+          {fieldErrors.description && (
+            <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.description}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -410,8 +520,10 @@ export function UpdateTicketStatusModal({
   onSuccess,
 }: UpdateStatusModalProps) {
   const { rate } = useCurrency();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const [status, setStatus] = useState<MaintenanceStatus>(
     ticket?.status || MaintenanceStatus.IN_PROGRESS
@@ -423,9 +535,15 @@ export function UpdateTicketStatusModal({
 
   const numCost = parseFloat(costUSD) || 0;
   const inrPreview = numCost * rate;
+  const isCancelled = status === MaintenanceStatus.CANCELLED;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCancelled && !confirmCancel) {
+      setError("Please confirm cancellation by checking the confirmation box.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -438,8 +556,18 @@ export function UpdateTicketStatusModal({
 
     if (!res.success) {
       setError(res.error || "Failed to update ticket status");
+      toast({
+        title: "Update Failed",
+        description: res.error || "Failed to update ticket status",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Ticket Updated",
+        description: `Ticket status transitioned to ${status}.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
       if (onSuccess) onSuccess();
@@ -482,7 +610,10 @@ export function UpdateTicketStatusModal({
           </label>
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value as MaintenanceStatus)}
+            onChange={(e) => {
+              setStatus(e.target.value as MaintenanceStatus);
+              setConfirmCancel(false);
+            }}
             className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
           >
             <option value={MaintenanceStatus.SCHEDULED}>SCHEDULED</option>
@@ -491,6 +622,28 @@ export function UpdateTicketStatusModal({
             <option value={MaintenanceStatus.CANCELLED}>CANCELLED</option>
           </select>
         </div>
+
+        {/* Cancellation Confirmation Prompt */}
+        {isCancelled && (
+          <div className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl space-y-2 text-xs text-red-900 dark:text-red-200">
+            <p className="font-bold flex items-center gap-1.5 text-red-700 dark:text-red-400">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Confirm Ticket Cancellation</span>
+            </p>
+            <p className="text-[11px] leading-relaxed">
+              Cancelling this ticket closes it without recording hardware repairs or service completion.
+            </p>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold pt-1">
+              <input
+                type="checkbox"
+                checked={confirmCancel}
+                onChange={(e) => setConfirmCancel(e.target.checked)}
+                className="rounded border-red-400 text-red-600 focus:ring-red-500"
+              />
+              <span>I confirm cancellation of this service ticket</span>
+            </label>
+          </div>
+        )}
 
         {/* Final Cost Input */}
         <div className="space-y-1.5">
@@ -556,11 +709,13 @@ export function UpdateTicketStatusModal({
           </button>
           <button
             type="submit"
-            disabled={loading}
-            className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            disabled={loading || (isCancelled && !confirmCancel)}
+            className={`px-4 py-2 text-sm font-semibold text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 ${
+              isCancelled ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
+            }`}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
-            <span>Update Status</span>
+            <span>{isCancelled ? "Confirm Cancellation" : "Update Status"}</span>
           </button>
         </div>
       </form>

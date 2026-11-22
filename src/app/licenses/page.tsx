@@ -9,6 +9,10 @@ import { SeatStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "SaaS Licenses",
+};
+
 export default async function LicensesPage() {
   const session = await getServerSession(authOptions);
 

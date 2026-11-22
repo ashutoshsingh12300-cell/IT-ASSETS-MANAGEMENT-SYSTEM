@@ -9,6 +9,10 @@ import { UserRole } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Departments",
+};
+
 export default async function DepartmentsPage() {
   const session = await getServerSession(authOptions);
 

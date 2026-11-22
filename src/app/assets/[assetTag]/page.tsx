@@ -11,6 +11,12 @@ import { formatAuditSummary } from "@/lib/audit-format";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: AssetPageProps) {
+  return {
+    title: `${params.assetTag} - Asset Details`,
+  };
+}
+
 interface AssetPageProps {
   params: {
     assetTag: string;

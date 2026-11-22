@@ -5,6 +5,7 @@ import Papa from "papaparse";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { importSeatUsage } from "@/actions/licenses";
+import { useToast } from "@/components/ui/toast";
 import {
   Upload,
   Download,
@@ -39,6 +40,7 @@ export function SeatUsageImportModal({
   license,
   activeSeats,
 }: SeatUsageImportModalProps) {
+  const { toast } = useToast();
   const [file, setFile] = React.useState<File | null>(null);
   const [isParsing, setIsParsing] = React.useState(false);
   const [parseError, setParseError] = React.useState<string | null>(null);
@@ -222,13 +224,28 @@ export function SeatUsageImportModal({
 
       if (!res.success) {
         setServerError(res.error || "Failed to import seat usage.");
+        toast({
+          title: "Import Failed",
+          description: res.error || "Failed to import seat usage.",
+          variant: "destructive",
+        });
         setIsImporting(false);
       } else {
+        toast({
+          title: "Usage Updated",
+          description: `Successfully updated usage for ${res.data?.updatedCount ?? 0} seats.`,
+          variant: "success",
+        });
         setIsImporting(false);
         setResult(res.data ?? { updatedCount: 0, unmatchedEmails: [] });
       }
     } catch (err: any) {
       setServerError(err.message || "An unexpected error occurred.");
+      toast({
+        title: "Import Error",
+        description: err.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
       setIsImporting(false);
     }
   };

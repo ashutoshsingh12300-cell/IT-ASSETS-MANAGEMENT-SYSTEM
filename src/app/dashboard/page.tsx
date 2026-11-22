@@ -32,6 +32,10 @@ import { AssetStatus, MaintenanceStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Dashboard",
+};
+
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 

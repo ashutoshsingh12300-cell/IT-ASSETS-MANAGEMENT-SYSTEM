@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { deactivateAndOffboardEmployee } from "@/actions/users";
+import { useToast } from "@/components/ui/toast";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -55,6 +56,7 @@ export function OffboardModal({
   onCompleted,
 }: OffboardModalProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [notes, setNotes] = useState(
     "Employee offboarding - all hardware returned to IT custody and SaaS access revoked."
   );
@@ -76,9 +78,20 @@ export function OffboardModal({
       const res = await deactivateAndOffboardEmployee(user.id, notes);
       if (!res.success) {
         setErrorMessage(res.error || "Failed to offboard employee.");
+        toast({
+          title: "Offboarding Failed",
+          description: res.error || "Failed to offboard employee.",
+          variant: "destructive",
+        });
         setIsSubmitting(false);
         return;
       }
+
+      toast({
+        title: "Offboarding Complete",
+        description: `Successfully reclaimed ${res.data?.returnedAssetsCount || 0} assets and revoked ${res.data?.revokedSeatsCount || 0} seats for ${user.name}.`,
+        variant: "success",
+      });
 
       if (res.data) {
         setResultSummary(res.data);
@@ -89,6 +102,11 @@ export function OffboardModal({
       router.refresh();
     } catch (err: any) {
       setErrorMessage(err.message || "An unexpected error occurred.");
+      toast({
+        title: "Offboarding Error",
+        description: err.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setIsSubmitting(false);
     }

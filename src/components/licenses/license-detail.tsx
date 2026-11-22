@@ -16,6 +16,7 @@ import {
 import { SeatUsageImportModal } from "@/components/licenses/seat-usage-import-modal";
 import { markSeatUsedToday } from "@/actions/licenses";
 import { useCurrency } from "@/providers/currency-provider";
+import { useToast } from "@/components/ui/toast";
 import {
   ArrowLeft,
   KeyRound,
@@ -48,6 +49,7 @@ export function LicenseDetail({
   recentAuditLogs = [],
 }: LicenseDetailProps) {
   const { format } = useCurrency();
+  const { toast } = useToast();
   const router = useRouter();
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
@@ -62,12 +64,25 @@ export function LicenseDetail({
       setIsUpdatingSeat(seatId);
       const res = await markSeatUsedToday(seatId);
       if (!res.success) {
-        alert(res.error || "Failed to mark seat as used today.");
+        toast({
+          title: "Update Failed",
+          description: res.error || "Failed to mark seat as used today.",
+          variant: "destructive",
+        });
       } else {
+        toast({
+          title: "Seat Updated",
+          description: "Seat activity timestamp updated to today.",
+          variant: "success",
+        });
         router.refresh();
       }
     } catch (err: any) {
-      alert(err.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setIsUpdatingSeat(null);
     }

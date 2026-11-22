@@ -8,6 +8,16 @@ import { SeatStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: UserDetailPageProps) {
+  const user = await prisma.user.findUnique({
+    where: { id: params.id },
+    select: { name: true },
+  });
+  return {
+    title: user ? `${user.name} - Employee Profile` : "Employee Profile",
+  };
+}
+
 interface UserDetailPageProps {
   params: {
     id: string;

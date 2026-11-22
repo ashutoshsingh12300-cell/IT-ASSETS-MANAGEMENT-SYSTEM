@@ -13,6 +13,7 @@ import {
   Cell,
 } from "recharts";
 import { useCurrency } from "@/providers/currency-provider";
+import { BarChart3, Layers, Sparkles } from "lucide-react";
 
 // ----------------------------------------------------------------------------
 // Custom Tooltip Helpers
@@ -127,6 +128,22 @@ export function DepartmentSpendChart({ data }: DepartmentSpendChartProps) {
     monthlyBudget: Math.round(convert(d.monthlyBudget) * 100) / 100,
   }));
 
+  if (convertedData.length === 0) {
+    return (
+      <div className="h-[280px] w-full flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center">
+        <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-2">
+          <BarChart3 className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+          No Department Spend Data
+        </p>
+        <p className="text-xs text-slate-400 mt-1 max-w-xs">
+          Configure departments and allocate subscriptions to compare actual spend against monthly budgets.
+        </p>
+      </div>
+    );
+  }
+
   const symbol = currency === "INR" ? "₹" : "$";
 
   return (
@@ -188,6 +205,22 @@ export function SeatUtilizationChart({ data }: SeatUtilizationChartProps) {
 
   if (!mounted) {
     return <div className="h-[280px] w-full bg-slate-100 dark:bg-slate-800/40 rounded-xl animate-pulse" />;
+  }
+
+  if (data.length === 0) {
+    return (
+      <div className="h-[280px] w-full flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center">
+        <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-2">
+          <Layers className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+          No Subscription Seats Allocated
+        </p>
+        <p className="text-xs text-slate-400 mt-1 max-w-xs">
+          Add active SaaS subscriptions and assign seats to visualize employee license utilization.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -263,6 +296,22 @@ export function WastedSpendChart({ data }: WastedSpendChartProps) {
     wastedSpend: Math.round(convert(d.wastedSpend) * 100) / 100,
     costPerSeat: Math.round(convert(d.costPerSeat) * 100) / 100,
   }));
+
+  if (convertedData.length === 0 || convertedData.every((d) => d.wastedSpend === 0)) {
+    return (
+      <div className="h-[280px] w-full flex flex-col items-center justify-center border border-dashed border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/20 rounded-xl p-6 text-center">
+        <div className="h-10 w-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
+          <Sparkles className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+          Zero Wasted Spend Detected
+        </p>
+        <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-1 max-w-xs">
+          All allocated SaaS subscription seats have recorded login activity within the last 30 days.
+        </p>
+      </div>
+    );
+  }
 
   const symbol = currency === "INR" ? "₹" : "$";
 

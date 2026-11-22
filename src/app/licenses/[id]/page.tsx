@@ -9,6 +9,16 @@ import { formatAuditSummary } from "@/lib/audit-format";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: LicenseDetailPageProps) {
+  const license = await prisma.saaSLicense.findUnique({
+    where: { id: params.id },
+    select: { name: true },
+  });
+  return {
+    title: license ? `${license.name} - License Details` : "License Details",
+  };
+}
+
 interface LicenseDetailPageProps {
   params: {
     id: string;

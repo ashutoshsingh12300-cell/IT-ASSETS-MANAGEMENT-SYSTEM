@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { UserRole } from "@prisma/client";
 import { createUser, updateUser, reactivateUser } from "@/actions/users";
+import { createUserSchema, updateUserSchema } from "@/lib/validations/user";
+import { useToast } from "@/components/ui/toast";
 import {
   Loader2,
   AlertCircle,
@@ -36,6 +38,7 @@ export function CreateUserModal({
   departments,
   onCreated,
 }: CreateUserModalProps) {
+  const { toast } = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<UserRole>(UserRole.EMPLOYEE);
@@ -43,6 +46,7 @@ export function CreateUserModal({
   const [jobTitle, setJobTitle] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Success state: show temporary password once
   const [createdInfo, setCreatedInfo] = useState<{
@@ -59,6 +63,7 @@ export function CreateUserModal({
     setDepartmentId("");
     setJobTitle("");
     setError(null);
+    setFieldErrors({});
     setCreatedInfo(null);
     setCopied(false);
   };
@@ -71,21 +76,52 @@ export function CreateUserModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setLoading(true);
 
-    try {
-      const res = await createUser({
-        name,
-        email,
-        role,
-        departmentId: departmentId || null,
-        jobTitle: jobTitle || null,
+    const validation = createUserSchema.safeParse({
+      name,
+      email,
+      role,
+      departmentId: departmentId || null,
+      jobTitle: jobTitle || null,
+    });
+
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your user registration form.",
+        variant: "destructive",
       });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await createUser(validation.data);
 
       if (!res.success || !res.data) {
         setError(res.error || "Failed to create user.");
+        toast({
+          title: "Error Creating User",
+          description: res.error || "Failed to create user.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "User Created",
+        description: `Account created for ${res.data.name} with role ${role}.`,
+        variant: "success",
+      });
 
       setCreatedInfo({
         name: res.data.name,
@@ -98,6 +134,11 @@ export function CreateUserModal({
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -188,8 +229,15 @@ export function CreateUserModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Jane Doe"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.name
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.name && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>
+            )}
           </div>
 
           <div>
@@ -202,8 +250,15 @@ export function CreateUserModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. jane.doe@company.com"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.email
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.email && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -220,6 +275,9 @@ export function CreateUserModal({
                 <option value={UserRole.IT_MANAGER}>IT Manager</option>
                 <option value={UserRole.ADMIN}>Administrator</option>
               </select>
+              {fieldErrors.role && (
+                <p className="text-xs text-red-500 mt-1">{fieldErrors.role}</p>
+              )}
             </div>
 
             <div>
@@ -238,6 +296,9 @@ export function CreateUserModal({
                   </option>
                 ))}
               </select>
+              {fieldErrors.departmentId && (
+                <p className="text-xs text-red-500 mt-1">{fieldErrors.departmentId}</p>
+              )}
             </div>
           </div>
 
@@ -250,8 +311,15 @@ export function CreateUserModal({
               value={jobTitle}
               onChange={(e) => setJobTitle(e.target.value)}
               placeholder="e.g. Senior Software Engineer"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.jobTitle
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.jobTitle && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.jobTitle}</p>
+            )}
           </div>
 
           <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
@@ -304,6 +372,7 @@ export function EditUserModal({
   departments,
   onUpdated,
 }: EditUserModalProps) {
+  const { toast } = useToast();
   const [role, setRole] = useState<UserRole>(
     (user?.role as UserRole) || UserRole.EMPLOYEE
   );
@@ -311,24 +380,56 @@ export function EditUserModal({
   const [jobTitle, setJobTitle] = useState(user?.jobTitle || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError(null);
+    setFieldErrors({});
     setLoading(true);
 
-    try {
-      const res = await updateUser(user.id, {
-        role,
-        departmentId: departmentId || null,
-        jobTitle: jobTitle || null,
+    const validation = updateUserSchema.safeParse({
+      role,
+      departmentId: departmentId || null,
+      jobTitle: jobTitle || null,
+    });
+
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your user update form.",
+        variant: "destructive",
       });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await updateUser(user.id, validation.data);
 
       if (!res.success) {
         setError(res.error || "Failed to update user.");
+        toast({
+          title: "Error Updating User",
+          description: res.error || "Failed to update user.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "User Updated",
+        description: `Changes to ${user.name}'s profile have been saved.`,
+        variant: "success",
+      });
 
       if (onUpdated) {
         onUpdated();
@@ -336,6 +437,11 @@ export function EditUserModal({
       onClose();
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -371,12 +477,19 @@ export function EditUserModal({
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as UserRole)}
-            className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm border ${
+              fieldErrors.role
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+            } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           >
             <option value={UserRole.EMPLOYEE}>Employee</option>
             <option value={UserRole.IT_MANAGER}>IT Manager</option>
             <option value={UserRole.ADMIN}>Administrator</option>
           </select>
+          {fieldErrors.role && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.role}</p>
+          )}
           <p className="text-[11px] text-slate-400 mt-1">
             * Administrators cannot change their own role or demote the last active Admin.
           </p>
@@ -389,7 +502,11 @@ export function EditUserModal({
           <select
             value={departmentId}
             onChange={(e) => setDepartmentId(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm border ${
+              fieldErrors.departmentId
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+            } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           >
             <option value="">No Department</option>
             {departments.map((d) => (
@@ -398,6 +515,9 @@ export function EditUserModal({
               </option>
             ))}
           </select>
+          {fieldErrors.departmentId && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.departmentId}</p>
+          )}
         </div>
 
         <div>
@@ -409,8 +529,15 @@ export function EditUserModal({
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
             placeholder="e.g. Lead DevOps Engineer"
-            className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm border ${
+              fieldErrors.jobTitle
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+            } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           />
+          {fieldErrors.jobTitle && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.jobTitle}</p>
+          )}
         </div>
 
         <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
@@ -459,6 +586,7 @@ export function ReactivateUserModal({
 }: ReactivateUserModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!user) return null;
 
@@ -470,8 +598,19 @@ export function ReactivateUserModal({
       const res = await reactivateUser(user.id);
       if (!res.success) {
         setError(res.error || "Failed to reactivate user.");
+        toast({
+          title: "Error Reactivating User",
+          description: res.error || "Failed to reactivate user.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "Account Reactivated",
+        description: `${user.name} can now sign in and receive asset assignments.`,
+        variant: "success",
+      });
 
       if (onReactivated) {
         onReactivated();
@@ -479,6 +618,11 @@ export function ReactivateUserModal({
       onClose();
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

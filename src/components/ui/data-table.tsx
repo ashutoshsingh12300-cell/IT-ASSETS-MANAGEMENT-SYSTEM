@@ -5,7 +5,6 @@ import {
   ColumnDef,
   ColumnFiltersState,
   SortingState,
-  VisibilityState,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -22,9 +21,9 @@ import {
   ArrowUp,
   ArrowDown,
   Search,
-  Filter,
-  SlidersHorizontal,
   Download,
+  SearchX,
+  RotateCcw,
 } from "lucide-react";
 import { exportRowsToCsv, CsvColumn } from "@/lib/csv-export";
 
@@ -155,8 +154,8 @@ export function DataTable<TData, TValue>({
 
       {/* Main TanStack Table Container */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-sm min-w-[750px]">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 font-semibold uppercase tracking-wider">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
@@ -217,9 +216,32 @@ export function DataTable<TData, TValue>({
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="h-24 text-center text-slate-500 text-sm"
+                    className="px-6 py-12 text-center"
                   >
-                    No matching records found.
+                    <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                      <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                        <SearchX className="h-5 w-5" />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                        No matching records found
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        No entries match your search query or active filters. Try adjusting your parameters or clear filters.
+                      </p>
+                      {(globalFilter || columnFilters.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGlobalFilter("");
+                            setColumnFilters([]);
+                          }}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Clear all filters</span>
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               )}

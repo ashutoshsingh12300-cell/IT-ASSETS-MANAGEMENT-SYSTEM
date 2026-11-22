@@ -12,8 +12,9 @@ import {
   returnAsset,
   changeAssetStatus,
 } from "@/actions/assets";
-import { Loader2, AlertCircle, Trash2, CheckCircle2 } from "lucide-react";
+import { Loader2, AlertCircle, Trash2 } from "lucide-react";
 import { useCurrency } from "@/providers/currency-provider";
+import { useToast } from "@/components/ui/toast";
 
 interface OptionItem {
   id: string;
@@ -68,36 +69,68 @@ export function AssetFormModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { currency, format } = useCurrency();
+  const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors({});
+
+    const result = assetFormSchema.safeParse(formData);
+    if (!result.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of result.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) {
+          errs[fieldName] = issue.message;
+        }
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check the form inputs.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
 
     try {
-      const validated = assetFormSchema.parse(formData);
-
-      let res;
-      if (isEdit) {
-        res = await updateAsset(assetToEdit.id, validated);
-      } else {
-        res = await createAsset(validated);
-      }
+      const validated = result.data;
+      const res = isEdit
+        ? await updateAsset(assetToEdit.id, validated)
+        : await createAsset(validated);
 
       if (!res.success) {
         setError(res.error || "Failed to save asset");
+        toast({
+          title: "Error Saving Asset",
+          description: res.error || "Failed to save asset",
+          variant: "destructive",
+        });
         setLoading(false);
       } else {
+        toast({
+          title: "Success",
+          description: isEdit
+            ? `Asset ${validated.assetTag} updated successfully.`
+            : `Asset ${validated.assetTag} created successfully.`,
+          variant: "success",
+        });
         setLoading(false);
         onClose();
       }
     } catch (err: any) {
-      if (err.errors && Array.isArray(err.errors)) {
-        setError(err.errors.map((e: any) => e.message).join(", "));
-      } else {
-        setError(err.message || "Validation failed");
-      }
+      setError(err.message || "An unexpected error occurred");
+      toast({
+        title: "Error",
+        description: err.message || "An unexpected error occurred",
+        variant: "destructive",
+      });
       setLoading(false);
     }
   };
@@ -129,8 +162,15 @@ export function AssetFormModal({
               placeholder="e.g. ASSET-LAP-051"
               value={formData.assetTag || ""}
               onChange={(e) => setFormData({ ...formData, assetTag: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.assetTag
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.assetTag && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.assetTag}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -143,8 +183,15 @@ export function AssetFormModal({
               placeholder="e.g. SN-LAP-98124"
               value={formData.serialNumber || ""}
               onChange={(e) => setFormData({ ...formData, serialNumber: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.serialNumber
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.serialNumber && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.serialNumber}</p>
+            )}
           </div>
         </div>
 
@@ -159,8 +206,15 @@ export function AssetFormModal({
               placeholder="e.g. MacBook Pro 16 M3 Max"
               value={formData.model || ""}
               onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.model
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.model && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.model}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -170,7 +224,11 @@ export function AssetFormModal({
             <select
               value={formData.type || AssetType.LAPTOP}
               onChange={(e) => setFormData({ ...formData, type: e.target.value as AssetType })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.type
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             >
               {Object.values(AssetType).map((t) => (
                 <option key={t} value={t}>
@@ -178,6 +236,9 @@ export function AssetFormModal({
                 </option>
               ))}
             </select>
+            {fieldErrors.type && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.type}</p>
+            )}
           </div>
         </div>
 
@@ -199,6 +260,9 @@ export function AssetFormModal({
                   </option>
                 ))}
             </select>
+            {fieldErrors.status && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.status}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -211,8 +275,15 @@ export function AssetFormModal({
               required
               value={formData.purchaseCost ?? ""}
               onChange={(e) => setFormData({ ...formData, purchaseCost: parseFloat(e.target.value) || 0 })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.purchaseCost
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.purchaseCost && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.purchaseCost}</p>
+            )}
             {currency === "INR" && (
               <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
                 ≈ {format(Number(formData.purchaseCost || 0))}
@@ -347,6 +418,7 @@ export function AssignAssetModal({ isOpen, onClose, asset, users }: AssignModalP
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!asset) return null;
 
@@ -362,8 +434,18 @@ export function AssignAssetModal({ isOpen, onClose, asset, users }: AssignModalP
     const res = await assignAsset(asset.id, selectedUserId, notes);
     if (!res.success) {
       setError(res.error || "Failed to assign asset");
+      toast({
+        title: "Assignment Failed",
+        description: res.error || "Failed to assign asset",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Asset Assigned",
+        description: `Asset ${asset.assetTag} assigned successfully.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }
@@ -451,6 +533,7 @@ export function ReturnAssetModal({ isOpen, onClose, asset }: ReturnModalProps) {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!asset) return null;
 
@@ -462,8 +545,18 @@ export function ReturnAssetModal({ isOpen, onClose, asset }: ReturnModalProps) {
     const res = await returnAsset(asset.id, notes);
     if (!res.success) {
       setError(res.error || "Failed to return asset");
+      toast({
+        title: "Return Failed",
+        description: res.error || "Failed to return asset",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Asset Returned",
+        description: `Asset ${asset.assetTag} successfully returned to storage.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }
@@ -539,19 +632,39 @@ export function StatusChangeModal({ isOpen, onClose, asset }: StatusChangeModalP
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDestructive, setConfirmDestructive] = useState(false);
+  const { toast } = useToast();
 
   if (!asset) return null;
 
+  const isDestructive =
+    newStatus === AssetStatus.RETIRED || newStatus === AssetStatus.DISPOSED;
+
   const handleStatusChange = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDestructive && !confirmDestructive) {
+      setError("Please confirm the decommissioning checkbox before proceeding.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     const res = await changeAssetStatus(asset.id, newStatus, notes);
     if (!res.success) {
       setError(res.error || "Failed to update asset status");
+      toast({
+        title: "Status Update Failed",
+        description: res.error || "Failed to update asset status",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Status Updated",
+        description: `Asset ${asset.assetTag} moved to ${newStatus}.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }
@@ -578,7 +691,10 @@ export function StatusChangeModal({ isOpen, onClose, asset }: StatusChangeModalP
           </label>
           <select
             value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as AssetStatus)}
+            onChange={(e) => {
+              setNewStatus(e.target.value as AssetStatus);
+              setConfirmDestructive(false);
+            }}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
           >
             <option value={AssetStatus.IN_STORAGE}>IN STORAGE (Available)</option>
@@ -588,6 +704,27 @@ export function StatusChangeModal({ isOpen, onClose, asset }: StatusChangeModalP
             <option value={AssetStatus.MISSING}>MISSING (Lost / Unaccounted)</option>
           </select>
         </div>
+
+        {isDestructive && (
+          <div className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl space-y-2 text-xs text-red-900 dark:text-red-200">
+            <p className="font-bold flex items-center gap-1.5 text-red-700 dark:text-red-400">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Confirm Destructive Decommissioning</span>
+            </p>
+            <p className="text-[11px] leading-relaxed">
+              Transitioning to <strong>{newStatus}</strong> permanently retires this asset from active inventory rotation.
+            </p>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold pt-1">
+              <input
+                type="checkbox"
+                checked={confirmDestructive}
+                onChange={(e) => setConfirmDestructive(e.target.checked)}
+                className="rounded border-red-400 text-red-600 focus:ring-red-500"
+              />
+              <span>I confirm decommissioning this device ({asset.assetTag})</span>
+            </label>
+          </div>
+        )}
 
         <div className="space-y-1">
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -612,11 +749,13 @@ export function StatusChangeModal({ isOpen, onClose, asset }: StatusChangeModalP
           </button>
           <button
             type="submit"
-            disabled={loading}
-            className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            disabled={loading || (isDestructive && !confirmDestructive)}
+            className={`px-4 py-2 text-sm font-semibold text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 ${
+              isDestructive ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
+            }`}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            <span>Update Status</span>
+            <span>{isDestructive ? "Confirm Decommission" : "Update Status"}</span>
           </button>
         </div>
       </form>
@@ -636,6 +775,7 @@ interface DeleteModalProps {
 export function DeleteAssetModal({ isOpen, onClose, asset }: DeleteModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!asset) return null;
 
@@ -648,8 +788,18 @@ export function DeleteAssetModal({ isOpen, onClose, asset }: DeleteModalProps) {
     const res = await deleteAsset(asset.id);
     if (!res.success) {
       setError(res.error || "Failed to delete asset");
+      toast({
+        title: "Delete Failed",
+        description: res.error || "Failed to delete asset",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Asset Deleted",
+        description: `Asset ${asset.assetTag} was permanently deleted.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }

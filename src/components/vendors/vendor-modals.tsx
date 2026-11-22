@@ -8,6 +8,7 @@ import {
   updateVendor,
   deleteVendor,
 } from "@/actions/vendors";
+import { useToast } from "@/components/ui/toast";
 import { Loader2, AlertCircle, Store, Trash2 } from "lucide-react";
 
 interface VendorItem {
@@ -37,6 +38,7 @@ export function VendorFormModal({
   onSuccess,
 }: VendorFormModalProps) {
   const isEdit = !!vendorToEdit;
+  const { toast } = useToast();
 
   const [name, setName] = useState(vendorToEdit?.name || "");
   const [contactName, setContactName] = useState(vendorToEdit?.contactName || "");
@@ -46,41 +48,75 @@ export function VendorFormModal({
   const [address, setAddress] = useState(vendorToEdit?.address || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setLoading(true);
 
-    try {
-      const parsed = vendorFormSchema.parse({
-        name,
-        contactName: contactName || null,
-        email: email || null,
-        phone: phone || null,
-        website: website || null,
-        address: address || null,
-      });
+    const validation = vendorFormSchema.safeParse({
+      name,
+      contactName: contactName || null,
+      email: email || null,
+      phone: phone || null,
+      website: website || null,
+      address: address || null,
+    });
 
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your vendor form fields.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const parsed = validation.data;
       const res = isEdit && vendorToEdit
         ? await updateVendor(vendorToEdit.id, parsed)
         : await createVendor(parsed);
 
       if (!res.success) {
         setError(res.error || "Failed to save vendor.");
+        toast({
+          title: "Error Saving Vendor",
+          description: res.error || "Failed to save vendor.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "Success",
+        description: isEdit
+          ? `Vendor "${parsed.name}" updated successfully.`
+          : `Vendor "${parsed.name}" created successfully.`,
+        variant: "success",
+      });
 
       if (onSuccess) {
         onSuccess();
       }
       onClose();
     } catch (err: any) {
-      if (err?.errors && err.errors[0]?.message) {
-        setError(err.errors[0].message);
-      } else {
-        setError(err?.message || "An unexpected error occurred.");
-      }
+      setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -110,8 +146,15 @@ export function VendorFormModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Dell Enterprise Direct"
-            className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm border ${
+              fieldErrors.name
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+            } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           />
+          {fieldErrors.name && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -124,8 +167,15 @@ export function VendorFormModal({
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="e.g. Sarah Jenkins"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.contactName
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.contactName && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.contactName}</p>
+            )}
           </div>
 
           <div>
@@ -137,8 +187,15 @@ export function VendorFormModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="rep@vendor.com"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.email
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.email && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>
+            )}
           </div>
         </div>
 
@@ -152,8 +209,15 @@ export function VendorFormModal({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+1-800-555-0199"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.phone
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.phone && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.phone}</p>
+            )}
           </div>
 
           <div>
@@ -165,8 +229,15 @@ export function VendorFormModal({
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
               placeholder="https://vendor.com"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.website
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.website && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.website}</p>
+            )}
           </div>
         </div>
 
@@ -179,8 +250,15 @@ export function VendorFormModal({
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="e.g. 1 Dell Way, Round Rock, TX"
-            className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm border ${
+              fieldErrors.address
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           />
+          {fieldErrors.address && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.address}</p>
+          )}
         </div>
 
         <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
@@ -230,6 +308,7 @@ export function DeleteVendorModal({
 }: DeleteVendorModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!vendor) return null;
 
@@ -245,8 +324,19 @@ export function DeleteVendorModal({
       const res = await deleteVendor(vendor.id);
       if (!res.success) {
         setError(res.error || "Failed to delete vendor.");
+        toast({
+          title: "Error Deleting Vendor",
+          description: res.error || "Failed to delete vendor.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "Vendor Deleted",
+        description: `Vendor "${vendor.name}" was permanently deleted.`,
+        variant: "success",
+      });
 
       if (onSuccess) {
         onSuccess();
@@ -254,6 +344,11 @@ export function DeleteVendorModal({
       onClose();
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

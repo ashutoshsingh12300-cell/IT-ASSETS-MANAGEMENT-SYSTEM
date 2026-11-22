@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import { KeyRound, ShieldCheck, AlertCircle, CheckCircle2, Loader2, Lock } from "lucide-react";
-import { changePassword } from "@/actions/account";
+import { changePassword, changePasswordSchema } from "@/actions/account";
+import { useToast } from "@/components/ui/toast";
 
 export default function AccountPasswordPage() {
+  const { toast } = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const hasMinLength = newPassword.length >= 8;
   const hasUpperCase = /[A-Z]/.test(newPassword);
@@ -22,36 +25,60 @@ export default function AccountPasswordPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setFieldErrors({});
 
-    if (!hasMinLength || !hasUpperCase || !hasLowerCase || !hasNumber) {
+    const validation = changePasswordSchema.safeParse({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    });
+
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
       setError("Please ensure your new password satisfies all security requirements.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setError("New password and confirmation do not match.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your password fields.",
+        variant: "destructive",
+      });
       return;
     }
 
     setLoading(true);
 
     try {
-      const res = await changePassword({
-        currentPassword,
-        newPassword,
-        confirmPassword,
-      });
+      const res = await changePassword(validation.data);
 
       if (!res.success) {
         setError(res.error || "Failed to update password.");
+        toast({
+          title: "Password Update Failed",
+          description: res.error || "Failed to update password.",
+          variant: "destructive",
+        });
       } else {
         setSuccess(res.message || "Your password has been changed successfully.");
+        toast({
+          title: "Password Changed",
+          description: "Your corporate account password has been updated.",
+          variant: "success",
+        });
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -105,9 +132,16 @@ export default function AccountPasswordPage() {
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter current password"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border ${
+                    fieldErrors.currentPassword
+                      ? "border-red-500 focus:ring-red-500"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-blue-600"
+                  } bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition-all`}
                 />
               </div>
+              {fieldErrors.currentPassword && (
+                <p className="text-xs text-red-500">{fieldErrors.currentPassword}</p>
+              )}
             </div>
 
             {/* New Password */}
@@ -123,9 +157,16 @@ export default function AccountPasswordPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new strong password"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border ${
+                    fieldErrors.newPassword
+                      ? "border-red-500 focus:ring-red-500"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-blue-600"
+                  } bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition-all`}
                 />
               </div>
+              {fieldErrors.newPassword && (
+                <p className="text-xs text-red-500">{fieldErrors.newPassword}</p>
+              )}
 
               {/* Password Requirements Checklist */}
               <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
@@ -177,11 +218,17 @@ export default function AccountPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border ${
+                    fieldErrors.confirmPassword || (confirmPassword.length > 0 && !passwordsMatch)
+                      ? "border-red-500 focus:ring-red-500"
+                      : "border-slate-200 dark:border-slate-800 focus:ring-blue-600"
+                  } bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition-all`}
                 />
               </div>
-              {confirmPassword.length > 0 && !passwordsMatch && (
-                <p className="text-xs text-red-500">Passwords do not match.</p>
+              {(fieldErrors.confirmPassword || (confirmPassword.length > 0 && !passwordsMatch)) && (
+                <p className="text-xs text-red-500">
+                  {fieldErrors.confirmPassword || "Passwords do not match."}
+                </p>
               )}
             </div>
 

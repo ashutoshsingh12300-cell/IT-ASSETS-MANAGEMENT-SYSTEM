@@ -107,11 +107,11 @@ export function AssetTable({
         cell: ({ row }) => {
           const asset = row.original;
           return (
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-white line-clamp-1">
+            <div className="min-w-[180px]">
+              <div className="font-semibold text-slate-900 dark:text-white line-clamp-2 lg:line-clamp-none break-words">
                 {asset.model}
               </div>
-              <div className="text-[11px] text-slate-400 font-mono">
+              <div className="text-[11px] text-slate-400 font-mono mt-0.5">
                 S/N: {asset.serialNumber} • {asset.type}
               </div>
             </div>

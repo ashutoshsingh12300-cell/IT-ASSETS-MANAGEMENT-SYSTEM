@@ -8,6 +8,10 @@ import { Laptop } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Hardware Assets",
+};
+
 export default async function AssetsPage() {
   const session = await getServerSession(authOptions);
 

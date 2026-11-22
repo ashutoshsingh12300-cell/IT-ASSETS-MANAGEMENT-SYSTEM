@@ -9,6 +9,7 @@ import {
   deleteDepartment,
 } from "@/actions/departments";
 import { useCurrency } from "@/providers/currency-provider";
+import { useToast } from "@/components/ui/toast";
 import { Loader2, AlertCircle, Building2, Trash2 } from "lucide-react";
 
 interface DepartmentItem {
@@ -37,6 +38,7 @@ export function DepartmentFormModal({
 }: DepartmentFormModalProps) {
   const isEdit = !!departmentToEdit;
   const { rate } = useCurrency();
+  const { toast } = useToast();
 
   const [name, setName] = useState(departmentToEdit?.name || "");
   const [code, setCode] = useState(departmentToEdit?.code || "");
@@ -46,6 +48,7 @@ export function DepartmentFormModal({
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const budgetNum = parseFloat(monthlyBudget) || 0;
   const inrPreview = Math.round(budgetNum * rate);
@@ -53,35 +56,68 @@ export function DepartmentFormModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setLoading(true);
 
-    try {
-      const parsed = departmentFormSchema.parse({
-        name,
-        code,
-        costCenter: costCenter || null,
-        monthlyBudget: parseFloat(monthlyBudget) || 0,
-      });
+    const validation = departmentFormSchema.safeParse({
+      name,
+      code,
+      costCenter: costCenter || null,
+      monthlyBudget: parseFloat(monthlyBudget) || 0,
+    });
 
+    if (!validation.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) errs[fieldName] = issue.message;
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check your department form fields.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const parsed = validation.data;
       const res = isEdit && departmentToEdit
         ? await updateDepartment(departmentToEdit.id, parsed)
         : await createDepartment(parsed);
 
       if (!res.success) {
         setError(res.error || "Failed to save department.");
+        toast({
+          title: "Error Saving Department",
+          description: res.error || "Failed to save department.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "Success",
+        description: isEdit
+          ? `Department "${parsed.name}" updated successfully.`
+          : `Department "${parsed.name}" created successfully.`,
+        variant: "success",
+      });
 
       if (onSuccess) {
         onSuccess();
       }
       onClose();
     } catch (err: any) {
-      if (err?.errors && err.errors[0]?.message) {
-        setError(err.errors[0].message);
-      } else {
-        setError(err?.message || "An unexpected error occurred.");
-      }
+      setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -112,8 +148,15 @@ export function DepartmentFormModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Engineering"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.name
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.name && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>
+            )}
           </div>
 
           <div>
@@ -127,8 +170,15 @@ export function DepartmentFormModal({
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="ENG"
               maxLength={10}
-              className="w-full px-3 py-2 rounded-lg text-sm font-mono uppercase border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-3 py-2 rounded-lg text-sm font-mono uppercase border ${
+                fieldErrors.code
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
+            {fieldErrors.code && (
+              <p className="text-xs text-red-500 mt-1">{fieldErrors.code}</p>
+            )}
           </div>
         </div>
 
@@ -141,8 +191,15 @@ export function DepartmentFormModal({
             value={costCenter}
             onChange={(e) => setCostCenter(e.target.value)}
             placeholder="e.g. CC-ENG-101"
-            className="w-full px-3 py-2 rounded-lg text-sm font-mono border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 rounded-lg text-sm font-mono border ${
+              fieldErrors.costCenter
+                ? "border-red-500 focus:ring-red-500"
+                : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+            } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
           />
+          {fieldErrors.costCenter && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.costCenter}</p>
+          )}
         </div>
 
         <div>
@@ -161,9 +218,16 @@ export function DepartmentFormModal({
               value={monthlyBudget}
               onChange={(e) => setMonthlyBudget(e.target.value)}
               placeholder="5000.00"
-              className="w-full pl-8 pr-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full pl-8 pr-3 py-2 rounded-lg text-sm border ${
+                fieldErrors.monthlyBudget
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-700 focus:ring-blue-500"
+              } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
             />
           </div>
+          {fieldErrors.monthlyBudget && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.monthlyBudget}</p>
+          )}
           <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
             <span>Stored in USD</span>
             <span>Est. ₹{inrPreview.toLocaleString("en-IN")} INR @ {rate.toFixed(2)}</span>
@@ -219,6 +283,7 @@ export function DeleteDepartmentModal({
 }: DeleteDepartmentModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!department) return null;
 
@@ -235,8 +300,19 @@ export function DeleteDepartmentModal({
       const res = await deleteDepartment(department.id);
       if (!res.success) {
         setError(res.error || "Failed to delete department.");
+        toast({
+          title: "Error Deleting Department",
+          description: res.error || "Failed to delete department.",
+          variant: "destructive",
+        });
         return;
       }
+
+      toast({
+        title: "Department Deleted",
+        description: `Department "${department.name}" was permanently deleted.`,
+        variant: "success",
+      });
 
       if (onSuccess) {
         onSuccess();
@@ -244,6 +320,11 @@ export function DeleteDepartmentModal({
       onClose();
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

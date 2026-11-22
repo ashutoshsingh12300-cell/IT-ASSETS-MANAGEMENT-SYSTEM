@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { assetFormSchema, AssetFormValues } from "@/lib/validations/asset";
 import { importAssets } from "@/actions/assets";
 import { AssetStatus, AssetType } from "@prisma/client";
+import { useToast } from "@/components/ui/toast";
 import {
   Upload,
   Download,
@@ -42,6 +43,7 @@ export function AssetImportModal({
   vendors,
   departments,
 }: AssetImportModalProps) {
+  const { toast } = useToast();
   const [file, setFile] = React.useState<File | null>(null);
   const [isParsing, setIsParsing] = React.useState(false);
   const [parseError, setParseError] = React.useState<string | null>(null);
@@ -262,14 +264,29 @@ export function AssetImportModal({
 
       if (!res.success) {
         setServerError(res.error || "Failed to import assets.");
+        toast({
+          title: "Import Failed",
+          description: res.error || "Failed to import assets.",
+          variant: "destructive",
+        });
         setIsImporting(false);
       } else {
+        toast({
+          title: "Assets Imported",
+          description: `Successfully imported ${res.data?.importedCount ?? 0} assets (${res.data?.skippedCount ?? 0} skipped).`,
+          variant: "success",
+        });
         setIsImporting(false);
         setIsConfirming(false);
         setImportResult(res.data ?? { importedCount: 0, skippedCount: 0 });
       }
     } catch (err: any) {
       setServerError(err.message || "An unexpected error occurred during import.");
+      toast({
+        title: "Import Error",
+        description: err.message || "An unexpected error occurred during import.",
+        variant: "destructive",
+      });
       setIsImporting(false);
     }
   };

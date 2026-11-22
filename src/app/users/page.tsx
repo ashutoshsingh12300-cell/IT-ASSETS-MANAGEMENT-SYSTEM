@@ -9,6 +9,10 @@ import { SeatStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Users & Offboarding",
+};
+
 export default async function UsersDirectoryPage() {
   const session = await getServerSession(authOptions);
 

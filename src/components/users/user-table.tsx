@@ -8,12 +8,8 @@ import {
   KeyRound,
   UserX,
   Search,
-  Filter,
   Users,
-  Building2,
-  ShieldAlert,
   ArrowRight,
-  ExternalLink,
   UserPlus,
   Edit2,
   RotateCcw,
@@ -211,8 +207,8 @@ export function UserTable({
 
       {/* Users Table */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-sm min-w-[750px]">
             <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-6 py-3.5 font-semibold">Employee</th>
@@ -228,9 +224,19 @@ export function UserTable({
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-6 py-8 text-center text-slate-500 dark:text-slate-400"
+                    className="px-6 py-12 text-center"
                   >
-                    No employees match the current filters.
+                    <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                      <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                        <Users className="h-5 w-5" />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                        No team members found
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        No employees match your active search and status filters. Try clearing your filters.
+                      </p>
+                    </div>
                   </td>
                 </tr>
               ) : (

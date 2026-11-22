@@ -17,6 +17,7 @@ import {
 } from "@/actions/licenses";
 import { Loader2, AlertCircle, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useCurrency } from "@/providers/currency-provider";
+import { useToast } from "@/components/ui/toast";
 
 interface OptionItem {
   id: string;
@@ -67,7 +68,9 @@ export function LicenseFormModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { currency, format } = useCurrency();
+  const { toast } = useToast();
 
   const monthlyEquivalent = calculateMonthlyCost(
     Number(formData.costPerCycle) || 0,
@@ -78,30 +81,60 @@ export function LicenseFormModal({
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors({});
+
+    const result = licenseFormSchema.safeParse(formData);
+    if (!result.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of result.error.issues) {
+        const fieldName = String(issue.path[0]);
+        if (!errs[fieldName]) {
+          errs[fieldName] = issue.message;
+        }
+      }
+      setFieldErrors(errs);
+      setError("Please fix the highlighted field errors below.");
+      toast({
+        title: "Validation Error",
+        description: "Please check the form inputs.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
 
     try {
-      const validated = licenseFormSchema.parse(formData);
-
-      let res;
-      if (isEdit) {
-        res = await updateLicense(licenseToEdit.id, validated);
-      } else {
-        res = await createLicense(validated);
-      }
+      const validated = result.data;
+      const res = isEdit
+        ? await updateLicense(licenseToEdit.id, validated)
+        : await createLicense(validated);
 
       if (!res.success) {
         setError(res.error || "Failed to save license");
+        toast({
+          title: "Error Saving License",
+          description: res.error || "Failed to save license",
+          variant: "destructive",
+        });
         setLoading(false);
       } else {
+        toast({
+          title: "Success",
+          description: isEdit
+            ? `License "${validated.name}" updated successfully.`
+            : `License "${validated.name}" created successfully.`,
+          variant: "success",
+        });
         setLoading(false);
         onClose();
       }
     } catch (err: any) {
-      if (err.errors && Array.isArray(err.errors)) {
-        setError(err.errors.map((e: any) => e.message).join(", "));
-      } else {
-        setError(err.message || "Validation failed");
-      }
+      setError(err.message || "An unexpected error occurred");
+      toast({
+        title: "Error",
+        description: err.message || "An unexpected error occurred",
+        variant: "destructive",
+      });
       setLoading(false);
     }
   };
@@ -133,8 +166,15 @@ export function LicenseFormModal({
               placeholder="e.g. GitHub Enterprise, Slack Business+"
               value={formData.name || ""}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.name
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.name && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.name}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -146,8 +186,15 @@ export function LicenseFormModal({
               placeholder="e.g. Developer Tools, Design, Security"
               value={formData.category || ""}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.category
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.category && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.category}</p>
+            )}
           </div>
         </div>
 
@@ -161,12 +208,19 @@ export function LicenseFormModal({
               onChange={(e) =>
                 setFormData({ ...formData, billingCycle: e.target.value as BillingCycle })
               }
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.billingCycle
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             >
               <option value={BillingCycle.MONTHLY}>Monthly</option>
               <option value={BillingCycle.QUARTERLY}>Quarterly</option>
               <option value={BillingCycle.ANNUAL}>Annual</option>
             </select>
+            {fieldErrors.billingCycle && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.billingCycle}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -181,8 +235,15 @@ export function LicenseFormModal({
               onChange={(e) =>
                 setFormData({ ...formData, costPerCycle: parseFloat(e.target.value) || 0 })
               }
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.costPerCycle
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.costPerCycle && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.costPerCycle}</p>
+            )}
             {currency === "INR" && (
               <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
                 ≈ {format(Number(formData.costPerCycle || 0))}
@@ -202,8 +263,15 @@ export function LicenseFormModal({
               onChange={(e) =>
                 setFormData({ ...formData, totalSeats: parseInt(e.target.value, 10) || 1 })
               }
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.totalSeats
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.totalSeats && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.totalSeats}</p>
+            )}
           </div>
         </div>
 
@@ -227,8 +295,15 @@ export function LicenseFormModal({
               required
               value={formData.renewalDate || ""}
               onChange={(e) => setFormData({ ...formData, renewalDate: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              className={`w-full px-3 py-2 text-sm rounded-lg border ${
+                fieldErrors.renewalDate
+                  ? "border-red-500 focus:ring-red-500"
+                  : "border-slate-200 dark:border-slate-800"
+              } bg-white dark:bg-slate-950 text-slate-900 dark:text-white`}
             />
+            {fieldErrors.renewalDate && (
+              <p className="text-xs text-red-500 font-medium mt-1">{fieldErrors.renewalDate}</p>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -342,6 +417,7 @@ export function AssignSeatModal({
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!license) return null;
 
@@ -357,8 +433,18 @@ export function AssignSeatModal({
     const res = await assignSeat(license.id, selectedUserId, notes);
     if (!res.success) {
       setError(res.error || "Failed to assign seat");
+      toast({
+        title: "Seat Allocation Failed",
+        description: res.error || "Failed to assign seat",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Seat Allocated",
+        description: `Seat allocated successfully under ${license.name}.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }
@@ -451,6 +537,7 @@ export function RevokeSeatModal({ isOpen, onClose, seat }: RevokeSeatModalProps)
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   if (!seat) return null;
 
@@ -461,8 +548,18 @@ export function RevokeSeatModal({ isOpen, onClose, seat }: RevokeSeatModalProps)
     const res = await revokeSeat(seat.id, notes);
     if (!res.success) {
       setError(res.error || "Failed to revoke seat");
+      toast({
+        title: "Revocation Failed",
+        description: res.error || "Failed to revoke seat",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Seat Revoked",
+        description: `License access revoked for ${seat.user?.name || "employee"}.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }
@@ -545,6 +642,7 @@ export function DeleteLicenseModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedRevoke, setConfirmedRevoke] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (isOpen) {
@@ -572,8 +670,18 @@ export function DeleteLicenseModal({
     );
     if (!res.success) {
       setError(res.error || "Failed to delete license");
+      toast({
+        title: "Delete Failed",
+        description: res.error || "Failed to delete license",
+        variant: "destructive",
+      });
       setLoading(false);
     } else {
+      toast({
+        title: "Subscription Deleted",
+        description: `License "${license.name}" has been permanently deleted.`,
+        variant: "success",
+      });
       setLoading(false);
       onClose();
     }

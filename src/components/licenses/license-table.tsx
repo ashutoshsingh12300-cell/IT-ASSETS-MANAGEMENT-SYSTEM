@@ -13,7 +13,6 @@ import {
   DeleteLicenseModal,
 } from "@/components/licenses/license-modals";
 import {
-  KeyRound,
   Search,
   Plus,
   Calendar,
@@ -21,8 +20,8 @@ import {
   Pencil,
   Trash2,
   Users,
-  Building,
   Download,
+  Layers,
 } from "lucide-react";
 import { exportRowsToCsv, CsvColumn } from "@/lib/csv-export";
 import { useCurrency } from "@/providers/currency-provider";
@@ -189,8 +188,8 @@ export function LicenseTable({
 
       {/* Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-sm min-w-[800px]">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-5 py-3">SaaS Subscription</th>
@@ -204,8 +203,30 @@ export function LicenseTable({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredLicenses.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
-                    No SaaS subscriptions found matching your filters.
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                      <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                        <Layers className="h-5 w-5" />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                        No SaaS subscriptions found
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        No subscriptions match your search filters. Try clearing your filters or add a new SaaS subscription.
+                      </p>
+                      {(searchTerm || statusFilter !== "ALL") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchTerm("");
+                            setStatusFilter("ALL");
+                          }}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+                        >
+                          <span>Clear all filters</span>
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (

@@ -10,6 +10,10 @@ import { ShieldCheck, History } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Audit Trail",
+};
+
 interface AuditPageProps {
   searchParams?: {
     page?: string;
