@@ -1,170 +1,231 @@
 # IT Asset & SaaS License Management System
 
-An enterprise-grade IT Asset Management (ITAM) and SaaS Management Platform (SMP) built with **Next.js 14 (App Router)**, **TypeScript**, **Prisma ORM**, **Supabase PostgreSQL**, **NextAuth.js**, **Tailwind CSS**, and **shadcn/ui**.
+An enterprise-grade IT Asset Management (ITAM) and SaaS Management Platform (SMP) built with **Next.js 14 (App Router)**, **TypeScript**, **Prisma ORM**, **PostgreSQL (Supabase)**, **NextAuth.js**, **Tailwind CSS**, and **shadcn/ui**.
 
-Designed specifically for IT administrators, operations managers, and enterprise employees to track hardware lifecycles, monitor SaaS license utilization, eliminate wasted subscription spend, generate QR code asset labels, export filtered inventories to CSV, and automate employee offboarding in one atomic transaction.
+Designed for enterprise IT teams to govern physical hardware lifecycles, optimize SaaS license seats, track maintenance repairs, manage vendors and departmental budgets, maintain an immutable audit trail, and automate employee offboarding with atomic transactions.
 
 ---
 
-## 🌟 Key Features & Implemented Capabilities
+## 🌟 Core Modules & Implemented Features
 
-### 1. Enterprise Role-Based Access Control (RBAC)
+### 1. Enterprise Authentication & Role-Based Access Control (RBAC)
 - **Role Hierarchy**: `ADMIN`, `IT_MANAGER`, and `EMPLOYEE`.
-- **Server-Side Enforcement**: Dual-layer security utilizing Next.js edge `middleware.ts` combined with server-action authorization checks (`requireAuthorizedUser()`).
-- **Employee Portal**: Employees logging in see their assigned hardware devices and SaaS licenses with administrative controls hidden.
-- **URL Tampering Protection**: Direct attempts by non-privileged roles to navigate to `/assets`, `/licenses`, or `/users` are intercepted and redirected to `/dashboard`.
-- **Account Deactivation Lockout**: Inactive users (`isActive = false`) are rejected at the authentication layer (`src/lib/auth.ts`) with a clear deactivation alert.
+- **Shared Auth Authorization Helper**: Shared role protection via `requireRole()` and `getSessionUser()` in `src/lib/authz.ts`.
+- **Route Guarding**: Dual-layer security via edge `middleware.ts` protecting all administrative routes (`/dashboard`, `/assets`, `/licenses`, `/maintenance`, `/departments`, `/vendors`, `/users`, `/audit`) and server actions.
+- **Temporary Passwords & First-Login Reset**: Admins create users with temporary passwords hashed with `bcryptjs`. The one-time password is displayed once in the UI and flags `mustChangePassword: true`, requiring a password update on `/account/password`.
+- **Employee Self-Service View**: Logged-in employees can only view their own assigned hardware, allocated SaaS seats, and submit maintenance tickets for their assigned devices. Administrative navigation, controls, and currency switchers are hidden.
+- **Deactivation Lockout**: Deactivated users (`isActive: false`) are rejected at the authentication layer with immediate access revocation.
 
-### 2. Hardware Assets Lifecycle Management (`/assets`)
-- **Advanced TanStack Table v8**: Reusable, highly performant table with global fuzzy search, status filters (`IN_STORAGE`, `ASSIGNED`, `IN_MAINTENANCE`, `RETIRED`, `DISPOSED`, `MISSING`), asset type filters (`LAPTOP`, `DESKTOP`, `SERVER`, `MONITOR`, etc.), department filters, sortable column headers, and pagination.
-- **Zod Schema Validation**: Form inputs validated via strict Zod schemas with formatted error feedback.
-- **Assign & Return Actions**:
-  - **Assign**: Binds asset to employee ID, sets assignment timestamp, changes status to `ASSIGNED`, and writes an `AuditLog` row.
-  - **Return**: Unassigns user, marks status `IN_STORAGE`, and writes an `AuditLog` row.
-- **Asset Status Transitions**: Direct manual status transitions for `IN_MAINTENANCE` and `RETIRED`.
-- **QR Code Tracking System**:
-  - Modal with dynamic QR code generated via `qrcode.react` encoding deep-link `/assets/[assetTag]`.
-  - Printable asset tag label with barcode-style asset tag, serial number, and specifications.
-  - Authenticated detail page at `/assets/[assetTag]` enabling instant lookups when scanned with a mobile device or barcode scanner (requires sign-in, with employee view scoped to their own devices).
-- **CSV Export**: Instant CSV export capturing the currently filtered, searched, and sorted hardware inventory.
+### 2. Multi-Currency Display Engine (USD & INR)
+- **Zero-Drift Architecture**: All monetary values (`purchaseCost`, `cost`, `monthlyBudget`) are strictly stored in base USD in PostgreSQL.
+- **Display Conversion & Formatting**: Render-time conversion handled by `src/lib/currency.ts` and `src/providers/currency-provider.tsx` using `useCurrency()` and `formatMoney()`.
+- **Configurable FX Rate**: Configured via `NEXT_PUBLIC_USD_TO_INR` (default: 86.50) with `en-US` and `en-IN` number formatting.
+- **Cookie Persistence**: Currency preference is persisted across browser sessions via the `currency` HTTP cookie.
+- **Dynamic Previews & CSVs**: Forms provide live INR preview calculations below USD inputs, and CSV exports dynamically convert currency and append a `Currency` column.
 
-### 3. SaaS Licenses & Subscription Optimization (`/licenses`)
+### 3. Hardware Asset Lifecycle Management (`/assets`, `/assets/[assetTag]`)
+- **TanStack Table v8 Grid**: Searchable, sortable, paginated inventory with filters for Status, Type, and Department.
+- **Lifecycle States**: `IN_STORAGE`, `ASSIGNED`, `IN_MAINTENANCE`, `RETIRED`, `DISPOSED`, `MISSING`.
+- **Assignment & Return**:
+  - Assign asset to active employee with custody date and audit logging.
+  - Return asset to `IN_STORAGE` clearing employee custody with audit logging.
+- **Decommissioning Safeguards**: Setting status to `RETIRED` or `DISPOSED` requires explicit confirmation in the modal.
+- **Warranty Badges & Alerts**: Dynamic calculation of warranty status (`Active`, `Expiring Soon` within 60 days, `Expired`, `None`) computed on-the-fly without static database flags.
+- **Asset Detail View (`/assets/[assetTag]`)**: Detailed hardware specs, assigned employee profile, total maintenance cost summation, printable QR code label, and activity timeline (last 20 audit events).
+- **QR Code Physical Label Tracking**: Modal dialog with dynamic QR code generated via `qrcode.react` encoding deep-link `/assets/[assetTag]`.
+- **In-Browser CSV Import**: Parse assets in the browser with `papaparse`, validate with Zod schema, detect duplicate `assetTag` or `serialNumber`, and batch insert in a single transaction with an audit log.
+
+### 4. SaaS Licenses & Subscription Governance (`/licenses`, `/licenses/[id]`)
 - **Seat Utilization Metrics**: Visual progress bar indicating active seats vs. total seats and real-time utilization percentages.
 - **Normalized Monthly Cost Calculations**: Automatically normalizes monthly equivalent costs:
   $$\text{Monthly} = \text{cost}, \quad \text{Quarterly} = \frac{\text{cost}}{3}, \quad \text{Annual} = \frac{\text{cost}}{12}$$
-- **Dynamic Renewal Proximity**: Computes "Expiring Soon" status dynamically based on renewal dates falling within 30 days without stale static flags.
-- **Seat Assignment Guard**:
-  - Seat allocations execute inside a **Prisma `$transaction`**.
-  - Strict guard rejects assignments if $\text{activeSeats} \ge \text{totalSeats}$.
-  - Handles previously revoked junction records gracefully, preventing PostgreSQL `P2002` unique constraint violations on `[licenseId, userId]`.
-- **Audit Logging**: Every seat assignment and revocation writes an immutable `AuditLog` row.
-- **CSV Export**: Instant export of all filtered SaaS license records and calculated monthly spend.
+- **Renewal Alert Engine**: Computes renewal proximity (`Overdue`, `Due soon` within 30 days, `OK`) dynamically from `renewalDate`.
+- **Serializable Seat Allocation Guard**:
+  - Seat allocations execute inside a Prisma transaction with `isolationLevel: Prisma.TransactionIsolationLevel.Serializable`.
+  - Strict concurrency guard rejects assignments if active seat count meets or exceeds `seatsTotal`.
+  - Reassignment resilience handles previously revoked records cleanly.
+- **Seat Usage CSV Import**: Upload usage CSV with `userEmail` and `lastUsedDate` to update `lastUsedAt` for active seats, with unmatched email reporting and a per-seat "Mark used today" action.
+- **Activity Timeline**: Dedicated timeline displaying recent seat assignments and license modifications.
 
-### 4. Real-Time Executive & Operations Dashboard (`/dashboard`)
-- **KPI Summary Cards**: Total Hardware Assets, % Assigned Utilization, Total Monthly SaaS Spend, and Cumulative Hardware Purchase Cost.
-- **Recharts Analytics**:
-  1. **Department Spend vs. Budget**: Compares monthly SaaS expenditure per department against monthly budgets, highlighting departments at or over budget.
-  2. **Seat Utilization**: Visualizes used vs. unused capacity per software application.
-  3. **Wasted Spend Optimization**: Calculates monthly dollar loss from inactive/stale seats (assigned seats where `lastUsedAt > 30 days` or `lastUsedAt == null`) valued at cost per seat.
-- **Renewals Due in 30 Days Panel**: Sorted chronological panel showing approaching renewals, remaining days, and monthly spend.
-- **Database-Driven**: All figures derived from live relational queries via Prisma.
+### 5. Maintenance & Repair Module (`/maintenance`)
+- **Maintenance Tickets Table**: Filterable by Status (`SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`) and Type (`REPAIR`, `UPGRADE`, `PREVENTATIVE`, `INSPECTION`, `OTHER`).
+- **Ticket Creation**: Binds ticket to asset, assigns IT technician (`performedBy`), records USD cost, and automatically transitions asset status to `IN_MAINTENANCE` while preserving employee custody.
+- **Ticket Lifecycle**:
+  - `SCHEDULED` &rarr; `IN_PROGRESS` &rarr; `COMPLETED` or `CANCELLED`.
+  - Completing a ticket sets `completionDate` and atomically restores asset status to `ASSIGNED` if an assignee exists, or `IN_STORAGE` if unassigned (only if no other open tickets exist for that asset).
+  - Cancelling a ticket requires an explicit confirmation checkbox.
+- **Employee Issue Reporting**: Employees can report maintenance issues on their own assigned devices, generating a `SCHEDULED` ticket with `reportedBy`.
+- **Financial Metrics**: Asset detail view sums total lifetime maintenance spend, and the executive dashboard tracks an "Open Maintenance Tickets" KPI.
 
-### 5. Automated 1-Click Employee Offboarding (`/users/[id]`)
-- Comprehensive user profile showing employee details, assigned hardware devices, and active software seats.
-- **Atomic Deactivation Transaction**:
-  - Returns all hardware assets to `IN_STORAGE`.
-  - Revokes all assigned SaaS license seats.
-  - Sets user account `isActive: false`.
-  - Logs high-level `EMPLOYEE_OFFBOARDING_COMPLETED` audit record.
-  - Prevents the offboarded user from authenticating into the platform.
+### 6. Departments & Vendors Management (`/departments`, `/vendors`)
+- **Departments (`/departments`)**: Admin-only creation and editing of department name, code, cost center, and monthly budget in USD. Deletion is safely blocked if active users, hardware assets, or SaaS licenses reference the department.
+- **Vendors (`/vendors`)**: Admin and IT Manager creation and editing of vendor company name, contact representative, email, phone, website, and headquarters address. Deletion is safely blocked if hardware assets or SaaS licenses reference the vendor.
+- **Relational Dropdowns**: Every hardware asset and SaaS license form populates its Department and Vendor selectors from these live database tables.
+
+### 7. Users Management & 1-Click Atomic Offboarding (`/users`, `/users/[id]`)
+- **Team Directory (`/users`)**: Search and filter company employees by role, department, and active status.
+- **User Creation (Admin Only)**: Name, corporate email, role, department, job title, and one-time temporary password.
+- **Profile Editing**: Edit role, department, and job title. Administrators cannot change their own role or demote the last remaining active Admin.
+- **Reactivation**: Reactivate previously offboarded employees to restore login and assignment eligibility.
+- **1-Click Atomic Offboarding (`deactivateAndOffboardEmployee` in `src/actions/users.ts`)**:
+  - Single atomic database transaction:
+    1. Returns all assigned hardware assets to storage (`status = IN_STORAGE`).
+    2. **Deletes all active license seats** (`prisma.licenseSeat.deleteMany`) to instantly free up subscription seat capacity.
+    3. Deactivates user account (`isActive = false`).
+    4. Writes an immutable `EMPLOYEE_OFFBOARDING_COMPLETED` audit log entry with notes.
+  - Confirmation modal lists exact hardware serial numbers and SaaS subscriptions to be reclaimed prior to execution.
+
+### 8. Compliance & Audit Trail (`/audit`)
+- **Server-Side Pagination & Filtering**: 25 records per page with filters for Action (`CREATE`, `UPDATE`, `DELETE`, `ASSIGN`, `RETURN`, `STATUS_CHANGE`), Entity Type, Actor, and Date Range.
+- **Human-Readable Summaries**: Details JSON is transformed into concise, plain-English change descriptions.
+- **Entity Deep-Linking**: Active links to referenced assets, licenses, or users where records still exist.
+- **CSV Export**: Filtered audit records can be exported directly to a compliance CSV file.
+
+### 9. Alerting & Notification Center
+- **Navbar Notification Bell**: Notification count and interactive dropdown for Admins and IT Managers:
+  - SaaS licenses renewing within 30 days or overdue
+  - Hardware asset warranties expiring within 60 days
+  - Open maintenance tickets requiring attention
+- **Dashboard Alert Panels**: Dedicated chronological panels for "Warranty Expiring in 60 Days" and "Warranty Expired" (excluding retired and disposed equipment).
+
+### 10. UI Polish & Usability
+- **Responsive Navbar (375px–1440px)**: Collapsible mobile drawer on small screens, truncated user name/email to prevent layout shift, and active link highlighting.
+- **Small-Screen Table Usability**: Internal horizontal scrolling with minimum widths and multi-line wrapping for model names at tablet breakpoints (1024px).
+- **Route Boundaries**: Complete suite of `loading.tsx`, `error.tsx`, and `not-found.tsx` for all 12 core application routes.
+- **Field-Level Zod Validation & Toasts**: Instant inline error feedback beneath inputs and automated success/error toast notifications across all operations.
+- **Contextual Empty States**: Friendly empty states with reset actions across all tables and charts.
 
 ---
 
 ## 🛠 Tech Stack
 
-- **Framework**: [Next.js 14 (App Router)](https://nextjs.org/)
-- **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode, zero `tsc` errors)
-- **Database**: [PostgreSQL on Supabase](https://supabase.com/)
-- **ORM**: [Prisma v5.22](https://www.prisma.io/)
-- **Authentication**: [NextAuth.js v4](https://next-auth.js.org/) (JWT session strategy)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) & [shadcn/ui](https://ui.shadcn.com/)
-- **Data Table**: [@tanstack/react-table v8](https://tanstack.com/table)
-- **Data Visualization**: [Recharts v3](https://recharts.org/)
-- **Validation**: [Zod v4](https://zod.dev/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **QR Codes**: [qrcode.react](https://github.com/zpao/qrcode.react)
+- **Framework**: Next.js 14.2.35 (App Router, Server Actions)
+- **Language**: TypeScript (Strict mode)
+- **Database**: PostgreSQL (Supabase Connection Pooler)
+- **ORM**: Prisma v5.22.0 (8 Data Models)
+- **Authentication**: NextAuth.js v4 (JWT session strategy, bcryptjs password hashing)
+- **Styling**: Tailwind CSS, Tailwind Animate, Lucide React
+- **Data Table**: TanStack Table v8
+- **Charts**: Recharts v3
+- **Validation**: Zod v4
+- **CSV Parsing**: PapaParse v5.7
+- **QR Codes**: qrcode.react v4.2
 
 ---
 
-## 📁 Project Structure
+## 📁 Repository Structure
 
 ```
 ├── prisma/
-│   ├── schema.prisma        # Prisma schema with 9 models, 7 enums, and relations
-│   └── seed.ts              # Seed script (5 departments, 16 vendors, 28 users, 50 assets, 10 licenses)
+│   ├── schema.prisma            # 8 models: User, Department, Vendor, HardwareAsset,
+│   │                            # SaaSLicense, LicenseSeat, MaintenanceLog, AuditLog
+│   └── seed.ts                  # Comprehensive database seeder
+├── public/                      # Static assets & icons
+├── screenshots/                 # Full-page verification screenshots at 1440px
 ├── src/
-│   ├── actions/             # Server Actions (Mutations & Business Logic)
-│   │   ├── assets.ts        # Create, update, delete, assign, return, status change
-│   │   ├── licenses.ts      # Create, update, delete, assignSeat (Tx), revokeSeat (Tx)
-│   │   └── users.ts         # Offboarding atomic transaction
-│   ├── app/                 # Next.js App Router Pages
-│   │   ├── api/auth/        # NextAuth API endpoints
-│   │   ├── assets/          # Hardware assets table & QR scanner landing page
-│   │   ├── dashboard/       # Executive & Employee dashboard views
-│   │   ├── licenses/        # SaaS licenses table & seat allocation detail view
-│   │   ├── login/           # Authentication portal with suspense boundary
-│   │   └── users/           # User management & employee profile views
-│   ├── components/          # React & shadcn/ui components
-│   │   ├── assets/          # Asset tables, modals, forms, and QR modals
-│   │   ├── dashboard/       # Recharts visualizers and KPI metrics
-│   │   ├── layout/          # Responsive navigation bar and headers
-│   │   ├── licenses/        # License tables, progress bars, and seat allocation forms
-│   │   ├── ui/              # Reusable UI primitives (buttons, dialogs, badges, tanstack data-table)
-│   │   └── users/           # User tables, offboarding confirmation dialogs
-│   ├── lib/                 # Core Utilities
-│   │   ├── auth.ts          # NextAuth configuration and credentials validation
-│   │   ├── prisma.ts        # Global PrismaClient singleton
-│   │   └── utils.ts         # Tailwind merger, CSV export helper, currency formatters
-│   └── middleware.ts        # Edge route protection & RBAC redirector
-├── .env.example             # Template environment configuration
-├── package.json             # Dependencies and build scripts
-└── tsconfig.json            # TypeScript configuration
+│   ├── actions/                 # Next.js Server Actions (all return { success, error })
+│   │   ├── account.ts           # Password changes & security
+│   │   ├── assets.ts            # Hardware CRUD, assign, return, status, CSV import
+│   │   ├── audit.ts             # Audit trail CSV export
+│   │   ├── departments.ts       # Department CRUD with reference check guards
+│   │   ├── licenses.ts          # SaaS CRUD, Serializable seat assign, usage CSV import
+│   │   ├── maintenance.ts       # Maintenance ticket CRUD & lifecycle transitions
+│   │   ├── users.ts             # User CRUD, reactivation, and atomic offboard transaction
+│   │   └── vendors.ts           # Vendor CRUD with reference check guards
+│   ├── app/                     # App Router pages and route boundaries
+│   │   ├── account/password/    # Password change page (client component & layout)
+│   │   ├── api/auth/            # NextAuth route handler
+│   │   ├── assets/              # Hardware assets catalog & [assetTag] detail page
+│   │   ├── audit/               # Compliance audit trail page
+│   │   ├── dashboard/           # Executive & Employee dashboard views
+│   │   ├── departments/         # Department management page
+│   │   ├── licenses/            # SaaS licenses list & [id] detail page
+│   │   ├── login/               # Authentication portal with quick demo buttons
+│   │   ├── maintenance/         # Hardware maintenance & repairs page
+│   │   ├── users/               # Team directory & [id] profile page
+│   │   ├── vendors/             # Supplier & vendor management page
+│   │   ├── error.tsx            # Global error boundary
+│   │   ├── layout.tsx           # Root layout with AuthProvider, CurrencyProvider & ToastProvider
+│   │   ├── loading.tsx          # Global loading skeleton
+│   │   ├── not-found.tsx        # Global 404 page
+│   │   └── page.tsx             # Root redirector
+│   ├── components/
+│   │   ├── assets/              # Asset tables, detail view, forms, QR modal, import modal
+│   │   ├── audit/               # Audit table with filters & pagination
+│   │   ├── dashboard/           # Analytics charts, KPI summary cards, renewal/warranty panels
+│   │   ├── departments/         # Department table & creation/edit modals
+│   │   ├── layout/              # Responsive navbar, notification bell, mobile menu
+│   │   ├── licenses/            # License tables, detail view, seat assigner, usage import modal
+│   │   ├── maintenance/         # Maintenance ticket table & logging/update modals
+│   │   ├── providers/           # Session auth provider
+│   │   ├── ui/                  # Modal, badge, data-table, empty-state, toast
+│   │   ├── users/               # User directory, employee profile, user forms, offboard modal
+│   │   └── vendors/             # Vendor table & creation/edit modals
+│   ├── lib/
+│   │   ├── audit-format.ts      # Human-readable audit log summaries
+│   │   ├── auth.ts              # NextAuth configuration & credentials provider
+│   │   ├── authz.ts             # Shared role check helper (requireRole, getSessionUser)
+│   │   ├── csv-export.ts        # Dynamic CSV generation with currency conversions
+│   │   ├── currency.ts          # USD/INR currency helpers & Intl formatters
+│   │   ├── prisma.ts            # Global PrismaClient singleton
+│   │   ├── utils.ts             # Tailwind class merging utility
+│   │   └── validations/         # Zod schemas for assets, licenses, maintenance, users, etc.
+│   ├── middleware.ts            # Edge authentication & role-based routing protection
+│   └── providers/
+│       └── currency-provider.tsx# Multi-currency context provider & useCurrency hook
+├── .env.example                 # Template environment variables
+├── package.json                 # Project dependencies & build scripts
+└── tsconfig.json                # Strict TypeScript configuration
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🔑 Demo Access Credentials
+
+| Role | Email | Password | Permissions & Views |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@company.com` | `Admin123!` | Full system control: Users, Departments, Vendors, Assets, Licenses, Maintenance, Audit Trail, Currency Switcher |
+| **IT Manager** | `itmanager@company.com` | `Manager123!` | Operations control: Assets, Licenses, Maintenance, Vendors, Read-only Users/Departments, Currency Switcher |
+| **Employee** | `employee@company.com` | `Employee123!` | Self-service portal: Personal assigned hardware, active SaaS software, and issue reporting |
+
+---
+
+## 🚀 Setup & Verification
 
 ### 1. Prerequisites
 - Node.js 18.17+ or 20+
-- Access to a PostgreSQL database (e.g. Supabase)
+- PostgreSQL database (e.g. Supabase)
 
 ### 2. Installation
 ```bash
 npm install
 ```
 
-### 3. Environment Setup
-Create a `.env` file in the root directory:
+### 3. Environment Variables
+Create `.env` based on `.env.example`:
 ```env
-DATABASE_URL="postgresql://postgres:[PASSWORD]@[HOST]:5432/postgres?schema=public&connect_timeout=30&pool_timeout=30"
+DATABASE_URL="postgresql://postgres:[PASSWORD]@[HOST]:5432/postgres?schema=public"
 NEXTAUTH_URL="http://localhost:3000"
 NEXTAUTH_SECRET="your-32-character-secret-key-here"
+NEXT_PUBLIC_USD_TO_INR="86.50"
+NEXT_PUBLIC_DEMO_MODE="true"
 ```
 
 ### 4. Database Setup & Seeding
-Push the schema to your PostgreSQL database and run the comprehensive seed script:
 ```bash
 npx prisma db push
 npm run db:seed
 ```
 
-### 5. Running the Application
+### 5. Type Check, Lint & Build
 ```bash
-# Development mode
-npm run dev
-
-# Production build & start
+npx tsc --noEmit
+npm run lint
 npm run build
+```
+
+### 6. Start Production Server
+```bash
 npm run start
 ```
-Visit `http://localhost:3000` in your browser.
-
----
-
-## 🔑 Demo Credentials
-
-| Role | Email | Password | Access Level |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@company.com` | `Admin123!` | Full System Access (Assets, Licenses, Users, Offboarding, All Analytics) |
-| **IT Manager** | `itmanager@company.com` | `Manager123!` | Operations Management (Assets, Licenses, Allocations, Analytics) |
-| **Employee** | `employee@company.com` | `Employee123!` | Self-Service Portal (Personal Assets & SaaS Seats) |
-
----
-
-## 🛡 Security & Verification Highlights
-
-- **TypeScript Compilation**: `npx tsc --noEmit` passes with 0 errors.
-- **Production Build**: `npm run build` compiles all 10 routes cleanly with optimized client and server bundles.
-- **Audit Logging**: Every critical mutation (`CREATE`, `UPDATE`, `DELETE`, `ASSIGN`, `RETURN`, `STATUS_CHANGE`) records actor identity, action type, entity ID, metadata JSON, and ISO timestamp.
-- **Race Condition Prevention**: Prisma `$transaction` blocks double assignments and prevents seat capacity overflow.
+Access the application at `http://localhost:3000`.
