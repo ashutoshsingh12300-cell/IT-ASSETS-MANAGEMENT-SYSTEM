@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { signOut, useSession } from "next-auth/react";
 import {
   Laptop,
@@ -16,6 +16,7 @@ import {
   Store,
   Building2,
   FileText,
+  ChevronDown,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,11 +30,34 @@ export function Navbar() {
   const router = useRouter();
   const { currency, setCurrency, rate } = useCurrency();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close mobile menu on route change
+  // Close menus on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setIsMoreOpen(false);
   }, [pathname]);
+
+  // Click outside and escape key handling for More dropdown
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setIsMoreOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsMoreOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   if (!session?.user) return null;
 
@@ -52,12 +76,17 @@ export function Navbar() {
     EMPLOYEE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
   }[role] || "bg-slate-500/10 text-slate-700 border-slate-200";
 
-  const navLinks = [
+  // Primary desktop navigation links (>= 1280px)
+  const primaryLinks = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
-    { href: "/assets", label: "Hardware Assets", icon: HardDrive, exact: false },
+    { href: "/assets", label: "Assets", icon: HardDrive, exact: false },
     { href: "/maintenance", label: "Maintenance", icon: Wrench, exact: false },
-    { href: "/licenses", label: "SaaS Licenses", icon: Layers, exact: false },
-    { href: "/users", label: "Employees & Offboarding", icon: Users, exact: false },
+    { href: "/licenses", label: "Licenses", icon: Layers, exact: false },
+    { href: "/users", label: "Users", icon: Users, exact: false },
+  ];
+
+  // Secondary desktop navigation links placed under the "More" dropdown
+  const moreLinks = [
     { href: "/vendors", label: "Vendors", icon: Store, exact: false },
     ...(role === "ADMIN"
       ? [{ href: "/departments", label: "Departments", icon: Building2, exact: false }]
@@ -65,19 +94,39 @@ export function Navbar() {
     { href: "/audit", label: "Audit Logs", icon: FileText, exact: false },
   ];
 
+  // Full links list for the collapsible drawer (< 1280px)
+  const allDrawerLinks = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
+    ...(isAdminOrManager
+      ? [
+          { href: "/assets", label: "Hardware Assets", icon: HardDrive, exact: false },
+          { href: "/maintenance", label: "Maintenance", icon: Wrench, exact: false },
+          { href: "/licenses", label: "SaaS Licenses", icon: Layers, exact: false },
+          { href: "/users", label: "Users & Offboarding", icon: Users, exact: false },
+          { href: "/vendors", label: "Vendors", icon: Store, exact: false },
+          ...(role === "ADMIN"
+            ? [{ href: "/departments", label: "Departments", icon: Building2, exact: false }]
+            : []),
+          { href: "/audit", label: "Audit Logs", icon: FileText, exact: false },
+        ]
+      : []),
+  ];
+
   const isLinkActive = (href: string, exact: boolean) => {
     if (exact) return pathname === href;
     return pathname.startsWith(href);
   };
 
+  const isMoreActive = moreLinks.some((l) => isLinkActive(l.href, l.exact));
+
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+      <div className="w-full max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 lg:gap-4">
         {/* Left Side: Brand & Desktop Nav Links */}
-        <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+        <div className="flex items-center gap-3 lg:gap-5 min-w-0">
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 font-bold text-slate-900 dark:text-white shrink-0"
+            className="flex items-center gap-2.5 font-bold text-slate-900 dark:text-white shrink-0 hover:opacity-90 transition-opacity"
           >
             <div className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <Laptop className="h-5 w-5" />
@@ -87,10 +136,10 @@ export function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Navigation Links for Admin / IT Manager */}
+          {/* Desktop Navigation Links for Admin / IT Manager (>= 1280px) */}
           {isAdminOrManager && (
             <nav className="hidden xl:flex items-center gap-1 text-xs lg:text-sm font-medium">
-              {navLinks.map((link) => {
+              {primaryLinks.map((link) => {
                 const active = isLinkActive(link.href, link.exact);
                 return (
                   <Link
@@ -106,93 +155,67 @@ export function Navbar() {
                   </Link>
                 );
               })}
+
+              {/* Desktop "More" Dropdown for Vendors, Departments & Audit Logs */}
+              <div className="relative" ref={moreMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsMoreOpen(!isMoreOpen)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${
+                    isMoreActive
+                      ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  }`}
+                  aria-expanded={isMoreOpen}
+                  aria-haspopup="true"
+                >
+                  <span>More</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      isMoreOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isMoreOpen && (
+                  <div className="absolute left-0 mt-2 w-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-50 animate-in fade-in-0 zoom-in-95">
+                    {moreLinks.map((link) => {
+                      const Icon = link.icon;
+                      const active = isLinkActive(link.href, link.exact);
+                      return (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setIsMoreOpen(false)}
+                          className={`flex items-center gap-2.5 px-3 py-2 text-xs lg:text-sm font-medium transition-colors ${
+                            active
+                              ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-semibold"
+                              : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                          <span>{link.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </nav>
           )}
 
-          {/* Medium screen Nav Links (condensed labels) */}
-          {isAdminOrManager && (
-            <nav className="hidden md:flex xl:hidden items-center gap-0.5 text-xs font-medium">
+          {/* Desktop Navigation Link for Employee role (>= 1280px) */}
+          {!isAdminOrManager && (
+            <nav className="hidden xl:flex items-center gap-1 text-xs lg:text-sm font-medium">
               <Link
                 href="/dashboard"
-                className={`px-2 py-1 rounded-md transition-colors ${
+                className={`px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
                   pathname === "/dashboard"
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50"
                 }`}
               >
                 Dashboard
-              </Link>
-              <Link
-                href="/assets"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/assets")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Assets
-              </Link>
-              <Link
-                href="/maintenance"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/maintenance")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Service
-              </Link>
-              <Link
-                href="/licenses"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/licenses")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Licenses
-              </Link>
-              <Link
-                href="/users"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/users")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Users
-              </Link>
-              <Link
-                href="/vendors"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/vendors")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Vendors
-              </Link>
-              {role === "ADMIN" && (
-                <Link
-                  href="/departments"
-                  className={`px-2 py-1 rounded-md transition-colors ${
-                    pathname.startsWith("/departments")
-                      ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                  }`}
-                >
-                  Depts
-                </Link>
-              )}
-              <Link
-                href="/audit"
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  pathname.startsWith("/audit")
-                    ? "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
-              >
-                Audit
               </Link>
             </nav>
           )}
@@ -234,7 +257,7 @@ export function Navbar() {
           {/* Notification Bell (Admin and IT Manager only) */}
           {isAdminOrManager && <NotificationBell />}
 
-          {/* User Name & Email: Guaranteed No Wrapping or Overflow */}
+          {/* User Name & Email: Guaranteed No Wrapping or Overflow (>= 1024px) */}
           <div className="hidden lg:flex flex-col items-end text-right min-w-0 max-w-[150px] xl:max-w-[190px]">
             <div className="flex items-center gap-1.5 w-full justify-end">
               <span className="text-xs xl:text-sm font-semibold text-slate-900 dark:text-white truncate whitespace-nowrap">
@@ -251,18 +274,18 @@ export function Navbar() {
             </span>
           </div>
 
-          {/* Account Settings Link */}
+          {/* Account Settings Link (>= 1280px) */}
           <Link
             href="/account/password"
             title="Account Settings & Password"
-            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold hidden sm:flex items-center gap-1.5 transition-colors shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold hidden xl:flex items-center gap-1.5 transition-colors shrink-0 ${
               pathname.startsWith("/account")
                 ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800"
                 : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Account</span>
+            <span>Account</span>
           </Link>
 
           {/* Sign Out Button */}
@@ -274,22 +297,22 @@ export function Navbar() {
             <LogOut className="h-4 w-4" />
           </button>
 
-          {/* Mobile Menu Toggle Button (Visible on screens < md) */}
+          {/* Collapsible Drawer Toggle Button (Visible on screens < 1280px) */}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle navigation menu"
-            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden transition-colors shrink-0"
+            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 xl:hidden transition-colors shrink-0"
           >
             {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Collapsible Navigation Menu (< md screens) */}
+      {/* Collapsible Drawer Menu (< 1280px screens) */}
       {isMobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-5 space-y-3 shadow-xl animate-in slide-in-from-top-2">
-          {/* Mobile User Header */}
+        <div className="xl:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-5 space-y-3 shadow-xl animate-in slide-in-from-top-2 max-h-[calc(100vh-4rem)] overflow-y-auto">
+          {/* User Header in Drawer */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="min-w-0 pr-2">
               <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
@@ -306,32 +329,30 @@ export function Navbar() {
             </span>
           </div>
 
-          {/* Mobile Links */}
-          {isAdminOrManager && (
-            <div className="grid grid-cols-1 gap-1">
-              {navLinks.map((link) => {
-                const Icon = link.icon;
-                const active = isLinkActive(link.href, link.exact);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-semibold"
-                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{link.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
+          {/* Drawer Links */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+            {allDrawerLinks.map((link) => {
+              const Icon = link.icon;
+              const active = isLinkActive(link.href, link.exact);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-semibold"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                  <span>{link.label}</span>
+                </Link>
+              );
+            })}
+          </div>
 
-          {/* Account Settings Link in Mobile Menu */}
+          {/* Account Settings Link in Drawer Menu */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
             <Link
               href="/account/password"
@@ -342,7 +363,7 @@ export function Navbar() {
                   : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
-              <KeyRound className="h-4 w-4 shrink-0" />
+              <KeyRound className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
               <span>Account Security &amp; Password</span>
             </Link>
           </div>
