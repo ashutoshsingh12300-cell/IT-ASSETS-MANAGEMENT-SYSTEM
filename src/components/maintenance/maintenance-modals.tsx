@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/modal";
 import { MaintenanceStatus, MaintenanceType } from "@prisma/client";
 import {
@@ -345,7 +345,7 @@ export function ReportIssueModal({
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [type, setType] = useState<MaintenanceType>(MaintenanceType.REPAIR);
+  const type = MaintenanceType.REPAIR;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -391,7 +391,7 @@ export function ReportIssueModal({
     } else {
       toast({
         title: "Issue Reported",
-        description: `Ticket reported for ${asset.assetTag}. Device flagged as IN MAINTENANCE.`,
+        description: `Ticket reported for ${asset.assetTag}. IT will review and begin servicing.`,
         variant: "success",
       });
       setLoading(false);
@@ -420,7 +420,7 @@ export function ReportIssueModal({
         <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span>
-            Reporting an issue flags this device as <strong>IN MAINTENANCE</strong> for the IT team to inspect.
+            Submitting this report creates a <strong>SCHEDULED</strong> repair ticket. The device will move to <strong>IN MAINTENANCE</strong> once IT begins servicing it.
           </span>
         </div>
 
@@ -470,15 +470,10 @@ export function ReportIssueModal({
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             Request Type
           </label>
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value as MaintenanceType)}
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value={MaintenanceType.REPAIR}>REPAIR (Broken / malfunctioning hardware)</option>
-            <option value={MaintenanceType.INSPECTION}>INSPECTION (Routine health check)</option>
-            <option value={MaintenanceType.UPGRADE}>UPGRADE (RAM, SSD, or OS update)</option>
-          </select>
+          <div className="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-red-500" />
+            <span>REPAIR (Standard Hardware Service Request)</span>
+          </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -530,6 +525,37 @@ export function UpdateTicketStatusModal({
   );
   const [costUSD, setCostUSD] = useState<string>(ticket?.cost ? String(ticket.cost) : "");
   const [notes, setNotes] = useState("");
+
+  const validTransitions: { value: MaintenanceStatus; label: string }[] =
+    ticket?.status === MaintenanceStatus.SCHEDULED
+      ? [
+          { value: MaintenanceStatus.IN_PROGRESS, label: "IN PROGRESS (Start Diagnostics / Repair)" },
+          { value: MaintenanceStatus.CANCELLED, label: "CANCELLED (Cancel Service Ticket)" },
+        ]
+      : ticket?.status === MaintenanceStatus.IN_PROGRESS
+      ? [
+          { value: MaintenanceStatus.COMPLETED, label: "COMPLETED (Resolved & Returned)" },
+          { value: MaintenanceStatus.CANCELLED, label: "CANCELLED (Cancel Service Ticket)" },
+        ]
+      : [];
+
+  const isFinal = validTransitions.length === 0;
+
+  useEffect(() => {
+    if (ticket) {
+      if (ticket.status === MaintenanceStatus.SCHEDULED) {
+        setStatus(MaintenanceStatus.IN_PROGRESS);
+      } else if (ticket.status === MaintenanceStatus.IN_PROGRESS) {
+        setStatus(MaintenanceStatus.COMPLETED);
+      } else {
+        setStatus(ticket.status);
+      }
+      setCostUSD(ticket.cost ? String(ticket.cost) : "");
+      setNotes("");
+      setError(null);
+      setConfirmCancel(false);
+    }
+  }, [ticket, isOpen]);
 
   if (!ticket) return null;
 
@@ -603,25 +629,37 @@ export function UpdateTicketStatusModal({
           </div>
         </div>
 
-        {/* Status Selection */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Target Status <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as MaintenanceStatus);
-              setConfirmCancel(false);
-            }}
-            className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
-          >
-            <option value={MaintenanceStatus.SCHEDULED}>SCHEDULED</option>
-            <option value={MaintenanceStatus.IN_PROGRESS}>IN PROGRESS</option>
-            <option value={MaintenanceStatus.COMPLETED}>COMPLETED (Resolved &amp; Returned)</option>
-            <option value={MaintenanceStatus.CANCELLED}>CANCELLED</option>
-          </select>
-        </div>
+        {/* Status Selection / Final State Notice */}
+        {isFinal ? (
+          <div className="p-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300">
+            <p className="font-semibold text-slate-900 dark:text-white">
+              Ticket is in Final State ({ticket.status})
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Completed and Cancelled maintenance tickets are permanent and cannot be modified.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Valid Next Action <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as MaintenanceStatus);
+                setConfirmCancel(false);
+              }}
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
+            >
+              {validTransitions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Cancellation Confirmation Prompt */}
         {isCancelled && (
@@ -709,7 +747,7 @@ export function UpdateTicketStatusModal({
           </button>
           <button
             type="submit"
-            disabled={loading || (isCancelled && !confirmCancel)}
+            disabled={loading || isFinal || (isCancelled && !confirmCancel)}
             className={`px-4 py-2 text-sm font-semibold text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 ${
               isCancelled ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
             }`}

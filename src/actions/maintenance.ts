@@ -11,6 +11,7 @@ import {
   AssetStatus,
   AuditAction,
   MaintenanceStatus,
+  MaintenanceType,
   UserRole,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -28,6 +29,13 @@ function handleActionError(error: any): ActionError {
   }
   return { success: false, error: error.message || "An unexpected error occurred" };
 }
+
+const VALID_MAINTENANCE_TRANSITIONS: Record<MaintenanceStatus, MaintenanceStatus[]> = {
+  [MaintenanceStatus.SCHEDULED]: [MaintenanceStatus.IN_PROGRESS, MaintenanceStatus.CANCELLED],
+  [MaintenanceStatus.IN_PROGRESS]: [MaintenanceStatus.COMPLETED, MaintenanceStatus.CANCELLED],
+  [MaintenanceStatus.COMPLETED]: [],
+  [MaintenanceStatus.CANCELLED]: [],
+};
 
 /**
  * Creates a maintenance ticket (Admin / IT Manager)
@@ -137,7 +145,9 @@ export async function createMaintenanceTicket(data: MaintenanceFormValues) {
 
 /**
  * Allows an employee to report an issue for their own assigned asset only.
- * Creates a SCHEDULED ticket with reportedById = employee.id, sets asset to IN_MAINTENANCE.
+ * Creates a SCHEDULED ticket only, forces type REPAIR, and rejects if the asset
+ * already has an open ticket ('A maintenance ticket is already open for this device').
+ * Does NOT change the asset status (asset moves to IN_MAINTENANCE only when IT sets ticket to IN_PROGRESS).
  */
 export async function reportIssueByEmployee(data: EmployeeReportValues) {
   try {
@@ -166,27 +176,31 @@ export async function reportIssueByEmployee(data: EmployeeReportValues) {
         );
       }
 
-      // Create SCHEDULED ticket
+      // Guard: Reject if the asset already has an open ticket
+      const openTicket = await tx.maintenanceLog.findFirst({
+        where: {
+          assetId: validated.assetId,
+          status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+        },
+      });
+
+      if (openTicket) {
+        throw new Error("A maintenance ticket is already open for this device");
+      }
+
+      // Create SCHEDULED ticket, forcing type REPAIR. Do NOT change asset status.
       const ticket = await tx.maintenanceLog.create({
         data: {
           assetId: validated.assetId,
           title: validated.title,
           description: validated.description,
-          type: validated.type,
+          type: MaintenanceType.REPAIR,
           status: MaintenanceStatus.SCHEDULED,
           startDate: new Date(),
           reportedById: actor.id,
         },
         include: {
           asset: true,
-        },
-      });
-
-      // Move asset to IN_MAINTENANCE (retaining assignee)
-      await tx.hardwareAsset.update({
-        where: { id: asset.id },
-        data: {
-          status: AssetStatus.IN_MAINTENANCE,
         },
       });
 
@@ -203,6 +217,8 @@ export async function reportIssueByEmployee(data: EmployeeReportValues) {
             assetTag: asset.assetTag,
             model: asset.model,
             title: ticket.title,
+            type: MaintenanceType.REPAIR,
+            status: MaintenanceStatus.SCHEDULED,
             reportedByName: actor.name,
             reportedByEmail: actor.email,
           },
@@ -223,10 +239,14 @@ export async function reportIssueByEmployee(data: EmployeeReportValues) {
 }
 
 /**
- * Updates maintenance status:
- * SCHEDULED -> IN_PROGRESS -> COMPLETED or CANCELLED.
- * Completing sets completionDate and returns the asset to ASSIGNED if it has an assignee,
- * otherwise IN_STORAGE, in one transaction, but ONLY if no other open ticket exists for that asset.
+ * Updates maintenance status according to the transition table:
+ * SCHEDULED -> IN_PROGRESS or CANCELLED;
+ * IN_PROGRESS -> COMPLETED or CANCELLED;
+ * COMPLETED and CANCELLED are final.
+ * When set to IN_PROGRESS, moves asset to IN_MAINTENANCE (unless RETIRED, DISPOSED or MISSING).
+ * When finishing (COMPLETED or CANCELLED), restores asset to ASSIGNED or IN_STORAGE
+ * only if the asset's current status is IN_MAINTENANCE and no other open ticket exists.
+ * Never changes an asset that is RETIRED, DISPOSED or MISSING.
  */
 export async function updateMaintenanceStatus(
   ticketId: string,
@@ -259,52 +279,82 @@ export async function updateMaintenanceStatus(
       const asset = ticket.asset;
       const now = new Date();
 
-      // Check if ticket is being completed or cancelled
-      const isFinishing =
-        newStatus === MaintenanceStatus.COMPLETED || newStatus === MaintenanceStatus.CANCELLED;
+      // (1) Check transition table
+      if (oldStatus === MaintenanceStatus.COMPLETED || oldStatus === MaintenanceStatus.CANCELLED) {
+        throw new Error(
+          `Cannot update ticket: Tickets in ${oldStatus} status are final and cannot be modified.`
+        );
+      }
+
+      const allowedTransitions = VALID_MAINTENANCE_TRANSITIONS[oldStatus] || [];
+      if (!allowedTransitions.includes(newStatus)) {
+        throw new Error(
+          `Invalid status transition: A ticket in ${oldStatus} status can only transition to ${allowedTransitions.join(" or ")}.`
+        );
+      }
 
       let newAssetStatus = asset.status;
       let newAssetLocation = asset.location;
 
-      if (isFinishing) {
-        // Check if any OTHER open ticket exists for this asset
-        const otherOpenTicketsCount = await tx.maintenanceLog.count({
-          where: {
-            assetId: asset.id,
-            id: { not: ticketId },
-            status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+      // When moving to IN_PROGRESS:
+      // Asset moves to IN_MAINTENANCE only when IT sets the ticket to IN_PROGRESS.
+      // Never change an asset that is RETIRED, DISPOSED or MISSING.
+      if (newStatus === MaintenanceStatus.IN_PROGRESS) {
+        const unchangeableStatuses: AssetStatus[] = [
+          AssetStatus.RETIRED,
+          AssetStatus.DISPOSED,
+          AssetStatus.MISSING,
+        ];
+        if (unchangeableStatuses.includes(asset.status)) {
+          throw new Error(
+            `Cannot start maintenance: Asset is currently ${asset.status.replace("_", " ")}.`
+          );
+        }
+
+        newAssetStatus = AssetStatus.IN_MAINTENANCE;
+        newAssetLocation = "IT Repair Lab";
+        await tx.hardwareAsset.update({
+          where: { id: asset.id },
+          data: {
+            status: AssetStatus.IN_MAINTENANCE,
+            location: "IT Repair Lab",
           },
         });
+      } else if (
+        newStatus === MaintenanceStatus.COMPLETED ||
+        newStatus === MaintenanceStatus.CANCELLED
+      ) {
+        // (2) When finishing a ticket, restore the asset to ASSIGNED or IN_STORAGE
+        // only if the asset's current status is IN_MAINTENANCE and no other open ticket exists.
+        // Never change an asset that is RETIRED, DISPOSED or MISSING.
+        if (asset.status === AssetStatus.IN_MAINTENANCE) {
+          const otherOpenTicketsCount = await tx.maintenanceLog.count({
+            where: {
+              assetId: asset.id,
+              id: { not: ticketId },
+              status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+            },
+          });
 
-        // Only return asset if no other open ticket exists for this device
-        if (otherOpenTicketsCount === 0) {
-          if (asset.assignedToId) {
-            newAssetStatus = AssetStatus.ASSIGNED;
-            newAssetLocation = `Deployed - ${asset.assignedTo?.name || "Employee"}`;
-          } else {
-            newAssetStatus = AssetStatus.IN_STORAGE;
-            newAssetLocation = "HQ IT Storage Locker B";
+          if (otherOpenTicketsCount === 0) {
+            if (asset.assignedToId) {
+              newAssetStatus = AssetStatus.ASSIGNED;
+              newAssetLocation = asset.assignedTo?.name
+                ? `Deployed - ${asset.assignedTo.name}`
+                : "Deployed - Employee";
+            } else {
+              newAssetStatus = AssetStatus.IN_STORAGE;
+              newAssetLocation = "HQ IT Storage Locker B";
+            }
+
+            await tx.hardwareAsset.update({
+              where: { id: asset.id },
+              data: {
+                status: newAssetStatus,
+                location: newAssetLocation,
+              },
+            });
           }
-
-          // Update asset status
-          await tx.hardwareAsset.update({
-            where: { id: asset.id },
-            data: {
-              status: newAssetStatus,
-              location: newAssetLocation,
-            },
-          });
-        }
-      } else if (newStatus === MaintenanceStatus.IN_PROGRESS) {
-        // Make sure asset is marked IN_MAINTENANCE
-        if (asset.status !== AssetStatus.IN_MAINTENANCE) {
-          await tx.hardwareAsset.update({
-            where: { id: asset.id },
-            data: {
-              status: AssetStatus.IN_MAINTENANCE,
-              location: "IT Repair Lab",
-            },
-          });
         }
       }
 

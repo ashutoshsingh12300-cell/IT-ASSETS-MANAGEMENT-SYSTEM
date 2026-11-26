@@ -368,8 +368,18 @@ export function AssetDetailView({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">{log.title}</span>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800">
-                          {log.status}
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                            log.status === "SCHEDULED"
+                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                              : log.status === "IN_PROGRESS"
+                              ? "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800"
+                              : log.status === "COMPLETED"
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                              : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                          }`}
+                        >
+                          {log.status === "IN_PROGRESS" ? "IN PROGRESS" : log.status}
                         </span>
                         {isAdminOrManager && (
                           <button

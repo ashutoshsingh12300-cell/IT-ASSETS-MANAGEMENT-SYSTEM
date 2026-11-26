@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { assetFormSchema, AssetFormValues } from "@/lib/validations/asset";
-import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
+import { AssetStatus, AuditAction, MaintenanceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/authz";
@@ -181,10 +181,57 @@ export async function updateAsset(id: string, data: AssetFormValues) {
         },
       });
 
+      // (3) When the new status is RETIRED, DISPOSED or MISSING, cancel all open tickets inside the same transaction
+      if (
+        validated.status === AssetStatus.RETIRED ||
+        validated.status === AssetStatus.DISPOSED ||
+        validated.status === AssetStatus.MISSING
+      ) {
+        const openTickets = await tx.maintenanceLog.findMany({
+          where: {
+            assetId: id,
+            status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+          },
+        });
+
+        for (const ticket of openTickets) {
+          const appendNote = `Cancelled: asset marked ${validated.status}`;
+          const updatedDescription = ticket.description
+            ? `${ticket.description} | ${appendNote}`
+            : appendNote;
+
+          await tx.maintenanceLog.update({
+            where: { id: ticket.id },
+            data: {
+              status: MaintenanceStatus.CANCELLED,
+              description: updatedDescription,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              actorId: actor.id,
+              action: AuditAction.MAINTENANCE,
+              entityType: "MaintenanceLog",
+              entityId: ticket.id,
+              details: {
+                event: "MAINTENANCE_TICKET_CANCELLED",
+                ticketId: ticket.id,
+                assetTag: updated.assetTag,
+                title: ticket.title,
+                reason: appendNote,
+                assetStatus: validated.status,
+              },
+            },
+          });
+        }
+      }
+
       return updated;
     });
 
     revalidatePath("/assets");
+    revalidatePath("/maintenance");
     revalidatePath("/dashboard");
     return { success: true, data: updatedAsset };
   } catch (error: any) {
@@ -465,10 +512,57 @@ export async function changeAssetStatus(assetId: string, newStatus: AssetStatus,
         },
       });
 
+      // (3) When the new status is RETIRED, DISPOSED or MISSING, cancel all open tickets inside the same transaction
+      if (
+        newStatus === AssetStatus.RETIRED ||
+        newStatus === AssetStatus.DISPOSED ||
+        newStatus === AssetStatus.MISSING
+      ) {
+        const openTickets = await tx.maintenanceLog.findMany({
+          where: {
+            assetId,
+            status: { in: [MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS] },
+          },
+        });
+
+        for (const ticket of openTickets) {
+          const appendNote = `Cancelled: asset marked ${newStatus}`;
+          const updatedDescription = ticket.description
+            ? `${ticket.description} | ${appendNote}`
+            : appendNote;
+
+          await tx.maintenanceLog.update({
+            where: { id: ticket.id },
+            data: {
+              status: MaintenanceStatus.CANCELLED,
+              description: updatedDescription,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              actorId: actor.id,
+              action: AuditAction.MAINTENANCE,
+              entityType: "MaintenanceLog",
+              entityId: ticket.id,
+              details: {
+                event: "MAINTENANCE_TICKET_CANCELLED",
+                ticketId: ticket.id,
+                assetTag: asset.assetTag,
+                title: ticket.title,
+                reason: appendNote,
+                assetStatus: newStatus,
+              },
+            },
+          });
+        }
+      }
+
       return updatedAsset;
     });
 
     revalidatePath("/assets");
+    revalidatePath("/maintenance");
     revalidatePath("/dashboard");
     return { success: true, data: result };
   } catch (error: any) {
