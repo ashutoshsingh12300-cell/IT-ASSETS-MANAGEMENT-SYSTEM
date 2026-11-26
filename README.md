@@ -2,7 +2,7 @@
 
 An enterprise-grade IT Asset Management (ITAM) and SaaS Management Platform (SMP) built with **Next.js 14 (App Router)**, **TypeScript**, **Prisma ORM**, **PostgreSQL (Supabase)**, **NextAuth.js**, **Tailwind CSS**, and **shadcn/ui**.
 
-Designed for enterprise IT teams to govern physical hardware lifecycles, optimize SaaS license seats, track maintenance repairs, manage vendors and departmental budgets, maintain an immutable audit trail, and automate employee offboarding with atomic transactions.
+Designed for enterprise IT teams to govern physical hardware lifecycles, optimize SaaS license seats, track maintenance repairs, manage vendors and departmental budgets, maintain an append-only audit trail in application code (no update or delete paths exist), and automate employee offboarding with atomic transactions.
 
 ---
 
@@ -11,8 +11,14 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 ### 1. Enterprise Authentication & Role-Based Access Control (RBAC)
 - **Role Hierarchy**: `ADMIN`, `IT_MANAGER`, and `EMPLOYEE`.
 - **Shared Auth Authorization Helper**: Shared role protection via `requireRole()` and `getSessionUser()` in `src/lib/authz.ts`.
-- **Route Guarding**: Dual-layer security via edge `middleware.ts` protecting all administrative routes (`/dashboard`, `/assets`, `/licenses`, `/maintenance`, `/departments`, `/vendors`, `/users`, `/audit`) and server actions.
-- **Temporary Passwords & First-Login Reset**: Admins create users with temporary passwords hashed with `bcryptjs`. The one-time password is displayed once in the UI and flags `mustChangePassword: true`, requiring a password update on `/account/password`.
+- **In-Memory Login Rate Limiting**: Tracks failed authentication attempts per email in an in-memory Map (maximum 5 failed attempts per 15-minute window). Resets on successful sign-in, admin password reset, or server restart.
+- **60-Second Database Session Re-check**: The NextAuth JWT callback queries PostgreSQL at most once every 60 seconds (`now - lastChecked >= 60 * 1000`) to verify user active status (`isActive`), role (`role`), and password change requirement (`mustChangePassword`), instantly revoking access for deactivated or modified accounts without waiting for JWT token expiration.
+- **First-Login Password Flow & Admin Reset**:
+  - When an administrator creates a user or resets an employee password via `resetUserPassword(userId)` in `src/actions/users.ts`, a secure temporary password is generated with `bcryptjs`, displayed once in the UI modal, and flagged with `mustChangePassword = true`. Admin reset also clears any active failed-login rate limit for that email. Admins cannot reset their own password.
+  - Edge `middleware.ts` intercepts all requests from flagged users and redirects them directly to `/account/password` (exempting `/account/password`, `/api/auth/*`, and static assets).
+  - Server actions guarded by `getSessionUser()` and `requireRole()` enforce this check, rejecting operations with `"You must change your temporary password first"` unless explicit `{ allowPasswordChange: true }` bypass is passed.
+  - Upon successful password change (`changePassword` in `src/actions/account.ts`), an append-only audit log entry is created, `mustChangePassword` is cleared to `false`, and the user is signed out and redirected to `/login?message=Password changed. Please sign in again.`.
+- **Route Guarding**: Dual-layer security via edge `middleware.ts` protecting administrative routes (`/dashboard`, `/assets`, `/licenses`, `/maintenance`, `/departments`, `/vendors`, `/users`, `/audit`) and server actions.
 - **Employee Self-Service View**: Logged-in employees can only view their own assigned hardware, allocated SaaS seats, and submit maintenance tickets for their assigned devices. Administrative navigation, controls, and currency switchers are hidden.
 - **Deactivation Lockout**: Deactivated users (`isActive: false`) are rejected at the authentication layer with immediate access revocation.
 
@@ -29,32 +35,35 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 - **Assignment & Return**:
   - Assign asset to active employee with custody date and audit logging.
   - Return asset to `IN_STORAGE` clearing employee custody with audit logging.
-- **Decommissioning Safeguards**: Setting status to `RETIRED` or `DISPOSED` requires explicit confirmation in the modal.
+- **Decommissioning Safeguards & Ticket Cancellation**:
+  - Setting status to `RETIRED` or `DISPOSED` requires explicit confirmation in the modal.
+  - Transitioning an asset to `RETIRED`, `DISPOSED`, or `MISSING` (in `changeAssetStatus` or `updateAsset`) automatically cancels all open maintenance tickets (`SCHEDULED` or `IN_PROGRESS`) for that asset inside the same database transaction, appends `"Cancelled: asset marked <status>"` to the ticket description, and writes an audit log.
 - **Warranty Badges & Alerts**: Dynamic calculation of warranty status (`Active`, `Expiring Soon` within 60 days, `Expired`, `None`) computed on-the-fly without static database flags.
 - **Asset Detail View (`/assets/[assetTag]`)**: Detailed hardware specs, assigned employee profile, total maintenance cost summation, printable QR code label, and activity timeline (last 20 audit events).
 - **QR Code Physical Label Tracking**: Modal dialog with dynamic QR code generated via `qrcode.react` encoding deep-link `/assets/[assetTag]`.
-- **In-Browser CSV Import**: Parse assets in the browser with `papaparse`, validate with Zod schema, detect duplicate `assetTag` or `serialNumber`, and batch insert in a single transaction with an audit log.
+- **In-Browser CSV Import**: Parse assets in the browser with `papaparse`, validate row-by-row with Zod schema (rejects files over 500 rows), detect duplicate `assetTag` or `serialNumber`, and batch insert in a single transaction. Returns `{ imported, skippedDuplicates, invalid: [{ row, errors }] }` with invalid rows displayed in the modal and records an audit log.
 
 ### 4. SaaS Licenses & Subscription Governance (`/licenses`, `/licenses/[id]`)
 - **Seat Utilization Metrics**: Visual progress bar indicating active seats vs. total seats and real-time utilization percentages.
 - **Normalized Monthly Cost Calculations**: Automatically normalizes monthly equivalent costs:
   $$\text{Monthly} = \text{cost}, \quad \text{Quarterly} = \frac{\text{cost}}{3}, \quad \text{Annual} = \frac{\text{cost}}{12}$$
-- **Renewal Alert Engine**: Computes renewal proximity (`Overdue`, `Due soon` within 30 days, `OK`) dynamically from `renewalDate`.
+- **Renewal Alert Engine**: Computes renewal proximity (`Overdue`, `Due soon` within 30 days, `OK`) dynamically from `renewalDate`. Cancelled licenses are strictly excluded from alert counts, the renewals dashboard panel, and the badge column; expired licenses are labeled `Overdue`.
 - **Serializable Seat Allocation Guard**:
   - Seat allocations execute inside a Prisma transaction with `isolationLevel: Prisma.TransactionIsolationLevel.Serializable`.
   - Strict concurrency guard rejects assignments if active seat count meets or exceeds `seatsTotal`.
   - Reassignment resilience handles previously revoked records cleanly.
-- **Seat Usage CSV Import**: Upload usage CSV with `userEmail` and `lastUsedDate` to update `lastUsedAt` for active seats, with unmatched email reporting and a per-seat "Mark used today" action.
+- **Seat Usage CSV Import**: Upload usage CSV with `userEmail` and `lastUsedDate` (rejects files over 1000 rows and future dates) to update `lastUsedAt` for active seats, returning counts for updated seats, unmatched emails, and invalid rows, plus a per-seat "Mark used today" action.
 - **Activity Timeline**: Dedicated timeline displaying recent seat assignments and license modifications.
 
 ### 5. Maintenance & Repair Module (`/maintenance`)
 - **Maintenance Tickets Table**: Filterable by Status (`SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`) and Type (`REPAIR`, `UPGRADE`, `PREVENTATIVE`, `INSPECTION`, `OTHER`).
 - **Ticket Creation**: Binds ticket to asset, assigns IT technician (`performedBy`), records USD cost, and automatically transitions asset status to `IN_MAINTENANCE` while preserving employee custody.
-- **Ticket Lifecycle**:
-  - `SCHEDULED` &rarr; `IN_PROGRESS` &rarr; `COMPLETED` or `CANCELLED`.
-  - Completing a ticket sets `completionDate` and atomically restores asset status to `ASSIGNED` if an assignee exists, or `IN_STORAGE` if unassigned (only if no other open tickets exist for that asset).
-  - Cancelling a ticket requires an explicit confirmation checkbox.
-- **Employee Issue Reporting**: Employees can report maintenance issues on their own assigned devices, generating a `SCHEDULED` ticket with `reportedBy`.
+- **Strict Ticket Lifecycle State Machine**:
+  - `SCHEDULED` &rarr; `IN_PROGRESS` or `CANCELLED`.
+  - `IN_PROGRESS` &rarr; `COMPLETED` or `CANCELLED`.
+  - `COMPLETED` and `CANCELLED` are terminal states; all invalid transitions are rejected.
+- **Ticket Completion Safeguards**: Completing a ticket sets `completionDate` and atomically restores the asset status to `ASSIGNED` if an assignee exists, or `IN_STORAGE` if unassigned, **only** if the asset's current status is `IN_MAINTENANCE` and no other open tickets exist for that asset. Never modifies assets that are `RETIRED`, `DISPOSED`, or `MISSING`. Cancelling a ticket requires an explicit confirmation checkbox.
+- **Employee Issue Reporting**: Employees can report maintenance issues on their own assigned devices via `reportMaintenanceIssue`. It creates a `SCHEDULED` ticket of forced type `REPAIR` and does **not** alter the asset status (remains `ASSIGNED`). Rejects if an open ticket already exists for that device. The asset moves to `IN_MAINTENANCE` only when IT sets the ticket to `IN_PROGRESS`.
 - **Financial Metrics**: Asset detail view sums total lifetime maintenance spend, and the executive dashboard tracks an "Open Maintenance Tickets" KPI.
 
 ### 6. Departments & Vendors Management (`/departments`, `/vendors`)
@@ -64,36 +73,61 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 
 ### 7. Users Management & 1-Click Atomic Offboarding (`/users`, `/users/[id]`)
 - **Team Directory (`/users`)**: Search and filter company employees by role, department, and active status.
-- **User Creation (Admin Only)**: Name, corporate email, role, department, job title, and one-time temporary password.
+- **User Creation (Admin Only)**: Name, corporate email, role, department, job title, and one-time temporary password (`mustChangePassword = true`).
 - **Profile Editing**: Edit role, department, and job title. Administrators cannot change their own role or demote the last remaining active Admin.
+- **Password Reset**: Admin can reset an employee's password via `resetUserPassword(userId)`, generating a new temporary password, setting `mustChangePassword = true`, and clearing failed login attempts. Admins cannot reset their own password.
 - **Reactivation**: Reactivate previously offboarded employees to restore login and assignment eligibility.
 - **1-Click Atomic Offboarding (`deactivateAndOffboardEmployee` in `src/actions/users.ts`)**:
+  - Validates that the user is currently active (rejects already offboarded/inactive users).
   - Single atomic database transaction:
     1. Returns all assigned hardware assets to storage (`status = IN_STORAGE`).
     2. **Deletes all active license seats** (`prisma.licenseSeat.deleteMany`) to instantly free up subscription seat capacity.
     3. Deactivates user account (`isActive = false`).
-    4. Writes an immutable `EMPLOYEE_OFFBOARDING_COMPLETED` audit log entry with notes.
+    4. Writes an append-only `EMPLOYEE_OFFBOARDING_COMPLETED` audit log entry with notes.
   - Confirmation modal lists exact hardware serial numbers and SaaS subscriptions to be reclaimed prior to execution.
 
 ### 8. Compliance & Audit Trail (`/audit`)
+- **Append-Only in Application Code**: Audit records are strictly append-only; no update or delete paths exist anywhere in the application code.
 - **Server-Side Pagination & Filtering**: 25 records per page with filters for Action (`CREATE`, `UPDATE`, `DELETE`, `ASSIGN`, `RETURN`, `STATUS_CHANGE`), Entity Type, Actor, and Date Range.
 - **Human-Readable Summaries**: Details JSON is transformed into concise, plain-English change descriptions.
 - **Entity Deep-Linking**: Active links to referenced assets, licenses, or users where records still exist.
-- **CSV Export**: Filtered audit records can be exported directly to a compliance CSV file.
+- **CSV Export**: Filtered audit records can be exported directly to a compliance CSV file with dynamic currency support.
 
 ### 9. Alerting & Notification Center
-- **Navbar Notification Bell**: Notification count and interactive dropdown for Admins and IT Managers:
-  - SaaS licenses renewing within 30 days or overdue
+- **Navbar Notification Bell**: Notification count badge and interactive dropdown for Admins and IT Managers:
+  - SaaS licenses renewing within 30 days or overdue (excluding cancelled subscriptions)
   - Hardware asset warranties expiring within 60 days
   - Open maintenance tickets requiring attention
 - **Dashboard Alert Panels**: Dedicated chronological panels for "Warranty Expiring in 60 Days" and "Warranty Expired" (excluding retired and disposed equipment).
 
 ### 10. UI Polish & Usability
-- **Responsive Navbar (375px–1440px)**: Collapsible mobile drawer on small screens, truncated user name/email to prevent layout shift, and active link highlighting.
+- **Responsive Navbar (375px–1440px)**:
+  - Desktop (`>= 1280px`): Primary links (`Dashboard`, `Assets`, `Maintenance`, `Licenses`, `Users`) + compact `More ▾` dropdown (`Vendors`, `Departments` [Admin], `Audit Logs`). Truncated user name/email prevents layout shift.
+  - Mobile & Tablet (`< 1280px`): Dedicated hamburger button opens a responsive collapsible drawer menu with touch targets `>= 40px`.
+  - Active route highlighting across all navigation items.
 - **Small-Screen Table Usability**: Internal horizontal scrolling with minimum widths and multi-line wrapping for model names at tablet breakpoints (1024px).
-- **Route Boundaries**: Complete suite of `loading.tsx`, `error.tsx`, and `not-found.tsx` for all 12 core application routes.
+- **Route Boundaries**: Complete suite of `loading.tsx`, `error.tsx`, and `not-found.tsx` for all core application routes.
 - **Field-Level Zod Validation & Toasts**: Instant inline error feedback beneath inputs and automated success/error toast notifications across all operations.
 - **Contextual Empty States**: Friendly empty states with reset actions across all tables and charts.
+
+### 11. Centralized Error Handling & Action Contract
+- **Shared Error Handler (`src/lib/action-errors.ts`)**:
+  - `handleActionError` translates database and runtime errors into clear, human-friendly messages without exposing database internals.
+  - Maps Prisma `P2002` to `"That value already exists"`.
+  - Maps Prisma `P2003` to `"The related record does not exist or is currently in use."`.
+  - Maps Prisma `P2025` to `"The requested record was not found or no longer exists."`.
+  - Extracts readable field errors from Zod validation exceptions.
+  - Fallback safe error messages for unknown database or server failures.
+- **Uniform Server Action Contract**: Every server action in `src/actions/*.ts` strictly returns `{ success: boolean, data?: T, error?: string }` and never throws uncaught exceptions to the UI.
+
+---
+
+## ⚠️ Known Limitations
+
+1. **Fixed Exchange Rate**: Multi-currency conversion uses a static exchange rate (`NEXT_PUBLIC_USD_TO_INR`, default `86.50`) configured at deployment/runtime rather than querying live financial FX market APIs.
+2. **In-Memory Rate Limiting**: Authentication rate limiting (5 failed attempts per 15 minutes) is stored in the local Node.js process memory. It resets when the server process restarts and does not synchronize across distributed, multi-instance, or serverless deployments (would require an external store like Redis/Upstash in clustered environments).
+3. **No Email Notifications**: System alerts (warranty expirations, license renewals, maintenance tickets) are surfaced entirely in-app via the navbar notification bell, dashboard widgets, and contextual status badges; no external SMTP provider or email notification worker is configured.
+4. **No Live FX**: There is no background worker or external API integration to fetch fluctuating exchange rates in real-time.
 
 ---
 
@@ -121,18 +155,20 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 │   │                            # SaaSLicense, LicenseSeat, MaintenanceLog, AuditLog
 │   └── seed.ts                  # Comprehensive database seeder
 ├── public/                      # Static assets & icons
-├── screenshots/                 # Full-page verification screenshots at 1440px
+├── screenshots/                 # 22 full-page verification screenshots at 1440px
 ├── src/
 │   ├── actions/                 # Next.js Server Actions (all return { success, error })
 │   │   ├── account.ts           # Password changes & security
+│   │   ├── alerts.ts            # Notification bell counts & alert queries
 │   │   ├── assets.ts            # Hardware CRUD, assign, return, status, CSV import
 │   │   ├── audit.ts             # Audit trail CSV export
+│   │   ├── currency.ts          # Server action to set currency cookie
 │   │   ├── departments.ts       # Department CRUD with reference check guards
 │   │   ├── licenses.ts          # SaaS CRUD, Serializable seat assign, usage CSV import
 │   │   ├── maintenance.ts       # Maintenance ticket CRUD & lifecycle transitions
-│   │   ├── users.ts             # User CRUD, reactivation, and atomic offboard transaction
+│   │   ├── users.ts             # User CRUD, admin password reset, atomic offboard
 │   │   └── vendors.ts           # Vendor CRUD with reference check guards
-│   ├── app/                     # App Router pages and route boundaries
+│   ├── app/                     # App Router pages and route boundaries (15 routes)
 │   │   ├── account/password/    # Password change page (client component & layout)
 │   │   ├── api/auth/            # NextAuth route handler
 │   │   ├── assets/              # Hardware assets catalog & [assetTag] detail page
@@ -154,7 +190,7 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 │   │   ├── audit/               # Audit table with filters & pagination
 │   │   ├── dashboard/           # Analytics charts, KPI summary cards, renewal/warranty panels
 │   │   ├── departments/         # Department table & creation/edit modals
-│   │   ├── layout/              # Responsive navbar, notification bell, mobile menu
+│   │   ├── layout/              # Responsive navbar, notification bell, mobile drawer
 │   │   ├── licenses/            # License tables, detail view, seat assigner, usage import modal
 │   │   ├── maintenance/         # Maintenance ticket table & logging/update modals
 │   │   ├── providers/           # Session auth provider
@@ -162,8 +198,9 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 │   │   ├── users/               # User directory, employee profile, user forms, offboard modal
 │   │   └── vendors/             # Vendor table & creation/edit modals
 │   ├── lib/
+│   │   ├── action-errors.ts     # Shared error handler mapping Prisma codes & Zod errors
 │   │   ├── audit-format.ts      # Human-readable audit log summaries
-│   │   ├── auth.ts              # NextAuth configuration & credentials provider
+│   │   ├── auth.ts              # NextAuth configuration, credentials provider, rate limiting
 │   │   ├── authz.ts             # Shared role check helper (requireRole, getSessionUser)
 │   │   ├── csv-export.ts        # Dynamic CSV generation with currency conversions
 │   │   ├── currency.ts          # USD/INR currency helpers & Intl formatters
@@ -171,8 +208,10 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 │   │   ├── utils.ts             # Tailwind class merging utility
 │   │   └── validations/         # Zod schemas for assets, licenses, maintenance, users, etc.
 │   ├── middleware.ts            # Edge authentication & role-based routing protection
-│   └── providers/
-│       └── currency-provider.tsx# Multi-currency context provider & useCurrency hook
+│   ├── providers/
+│   │   └── currency-provider.tsx# Multi-currency context provider & useCurrency hook
+│   └── types/
+│       └── next-auth.d.ts       # NextAuth module augmentation (User, Session, JWT)
 ├── .env.example                 # Template environment variables
 ├── package.json                 # Project dependencies & build scripts
 └── tsconfig.json                # Strict TypeScript configuration
