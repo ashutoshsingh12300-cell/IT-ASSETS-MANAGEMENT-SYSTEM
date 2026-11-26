@@ -241,14 +241,14 @@ export function VendorTable({ vendors }: VendorTableProps) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             title="Hardware Assets Supplied"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0 leading-5"
                           >
                             <Laptop className="h-3 w-3 text-blue-500" />
                             {vendor.hardwareAssetsCount} assets
                           </span>
                           <span
                             title="SaaS Subscriptions"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 whitespace-nowrap shrink-0 leading-5"
                           >
                             <KeyRound className="h-3 w-3 text-indigo-500" />
                             {vendor.saasLicensesCount} licenses

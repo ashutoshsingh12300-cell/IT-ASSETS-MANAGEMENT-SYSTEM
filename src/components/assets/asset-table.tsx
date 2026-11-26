@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import { DataTable } from "@/components/ui/data-table";
 import { AssetStatus, AssetType } from "@prisma/client";
 import {
@@ -68,15 +69,15 @@ export function AssetTable({
   const getStatusBadge = (status: AssetStatus) => {
     switch (status) {
       case AssetStatus.ASSIGNED:
-        return <Badge variant="success">ASSIGNED</Badge>;
+        return <Badge variant="success">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.IN_STORAGE:
-        return <Badge variant="info">IN STORAGE</Badge>;
+        return <Badge variant="info">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.IN_MAINTENANCE:
-        return <Badge variant="warning">IN MAINTENANCE</Badge>;
+        return <Badge variant="warning">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.RETIRED:
-        return <Badge variant="destructive">RETIRED</Badge>;
+        return <Badge variant="destructive">{formatEnumLabel(status)}</Badge>;
       default:
-        return <Badge variant="outline">{status.replace("_", " ")}</Badge>;
+        return <Badge variant="outline">{formatEnumLabel(status)}</Badge>;
     }
   };
 
@@ -112,7 +113,7 @@ export function AssetTable({
                 {asset.model}
               </div>
               <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                S/N: {asset.serialNumber} • {asset.type}
+                S/N: {asset.serialNumber} • {formatEnumLabel(asset.type)}
               </div>
             </div>
           );
@@ -122,15 +123,19 @@ export function AssetTable({
         accessorKey: "type",
         header: "Type",
         cell: ({ row }) => (
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            {row.original.type}
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+            {formatEnumLabel(row.original.type)}
           </span>
         ),
       },
       {
         accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => getStatusBadge(row.original.status),
+        header: () => <span className="min-w-[110px] inline-block">Status</span>,
+        cell: ({ row }) => (
+          <div className="min-w-[110px]">
+            {getStatusBadge(row.original.status)}
+          </div>
+        ),
       },
       {
         id: "assignedTo",
@@ -139,11 +144,17 @@ export function AssetTable({
         cell: ({ row }) => {
           const assignedTo = row.original.assignedTo;
           return assignedTo ? (
-            <div>
-              <div className="font-medium text-slate-800 dark:text-slate-200">
+            <div className="max-w-[200px]">
+              <div
+                className="font-medium text-slate-800 dark:text-slate-200 truncate"
+                title={assignedTo.name}
+              >
                 {assignedTo.name}
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div
+                className="text-[11px] text-slate-400 truncate"
+                title={assignedTo.email}
+              >
                 {assignedTo.email}
               </div>
             </div>
@@ -173,7 +184,7 @@ export function AssetTable({
       },
       {
         id: "warranty",
-        header: "Warranty",
+        header: () => <span className="min-w-[110px] inline-block">Warranty</span>,
         cell: ({ row }) => {
           const asset = row.original;
           if (!asset.warrantyExpires) {
@@ -185,14 +196,14 @@ export function AssetTable({
           const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
           return (
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-[110px]">
               {daysLeft < 0 ? (
                 <Badge variant="destructive" className="font-bold">
                   Expired
                 </Badge>
               ) : daysLeft <= 60 ? (
                 <Badge variant="warning" className="font-bold">
-                  Expiring soon
+                  Expiring Soon
                 </Badge>
               ) : (
                 <Badge variant="success" className="font-bold">

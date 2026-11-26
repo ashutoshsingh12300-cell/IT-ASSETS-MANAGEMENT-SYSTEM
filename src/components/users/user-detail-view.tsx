@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   Laptop,
   KeyRound,
@@ -189,9 +191,9 @@ export function UserDetailView({
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                   {user.name}
                 </h2>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {user.role}
-                </span>
+                <Badge variant="outline">
+                  {formatEnumLabel(user.role)}
+                </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-sm text-slate-500 dark:text-slate-400 mt-1">
                 <span className="flex items-center gap-1">
@@ -282,8 +284,8 @@ export function UserDetailView({
                         {asset.assetTag}
                         <ExternalLink className="h-3 w-3" />
                       </Link>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
-                        {asset.type}
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+                        {formatEnumLabel(asset.type)}
                       </span>
                     </div>
                     <div className="text-xs font-medium text-slate-800 dark:text-slate-200">

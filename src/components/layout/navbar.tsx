@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrency } from "@/providers/currency-provider";
 import { Currency } from "@/lib/currency";
+import { formatEnumLabel } from "@/lib/utils";
 import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function Navbar() {
@@ -264,9 +265,9 @@ export function Navbar() {
                 {session.user.name}
               </span>
               <span
-                className={`text-[9px] xl:text-[10px] font-bold px-1.5 py-0.2 rounded-full border uppercase tracking-wider shrink-0 ${roleBadgeColors}`}
+                className={`text-[9px] xl:text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider whitespace-nowrap shrink-0 leading-5 ${roleBadgeColors}`}
               >
-                {role.replace("_", " ")}
+                {formatEnumLabel(role)}
               </span>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate whitespace-nowrap w-full">
@@ -323,9 +324,9 @@ export function Navbar() {
               </p>
             </div>
             <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider shrink-0 ${roleBadgeColors}`}
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider whitespace-nowrap shrink-0 leading-5 ${roleBadgeColors}`}
             >
-              {role.replace("_", " ")}
+              {formatEnumLabel(role)}
             </span>
           </div>
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   calculateMonthlyCost,
   getDaysUntilRenewal,
@@ -143,7 +144,7 @@ export function LicenseDetail({
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {license.name}
               </h1>
-              <Badge variant="outline">{license.status}</Badge>
+              <Badge variant="outline">{formatEnumLabel(license.status)}</Badge>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Vendor: <span className="font-semibold text-slate-700 dark:text-slate-300">{license.vendor?.name || "Independent"}</span> • Category: <span className="font-semibold text-slate-700 dark:text-slate-300">{license.category || "General"}</span> • Department: <span className="font-semibold text-slate-700 dark:text-slate-300">{license.department?.name || "Corporate"}</span>
@@ -281,7 +282,7 @@ export function LicenseDetail({
                   <th className="px-5 py-3">Department</th>
                   <th className="px-5 py-3">Assigned Date</th>
                   <th className="px-5 py-3">Last Active Usage</th>
-                  <th className="px-5 py-3">Seat Status</th>
+                  <th className="px-5 py-3 min-w-[110px]">Seat Status</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -305,11 +306,17 @@ export function LicenseDetail({
                         className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         {/* Member */}
-                        <td className="px-5 py-3.5">
-                          <div className="font-semibold text-slate-900 dark:text-white">
+                        <td className="px-5 py-3.5 max-w-[200px]">
+                          <div
+                            className="font-semibold text-slate-900 dark:text-white truncate"
+                            title={seat.user.name}
+                          >
                             {seat.user.name}
                           </div>
-                          <div className="text-xs text-slate-400">
+                          <div
+                            className="text-xs text-slate-400 truncate"
+                            title={seat.user.email}
+                          >
                             {seat.user.email}
                           </div>
                         </td>
@@ -332,7 +339,7 @@ export function LicenseDetail({
                                 {new Date(seat.lastUsedAt).toLocaleDateString()}
                               </span>
                               {isStale && (
-                                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800">
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0">
                                   {daysSinceUsed}d ago (Stale)
                                 </span>
                               )}
@@ -343,8 +350,8 @@ export function LicenseDetail({
                         </td>
 
                         {/* Status */}
-                        <td className="px-5 py-3.5">
-                          <Badge variant="success">{seat.status}</Badge>
+                        <td className="px-5 py-3.5 min-w-[110px]">
+                          <Badge variant="success">{formatEnumLabel(seat.status)}</Badge>
                         </td>
 
                         {/* Actions */}

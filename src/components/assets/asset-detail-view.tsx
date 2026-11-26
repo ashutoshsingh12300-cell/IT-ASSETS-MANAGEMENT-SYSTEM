@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import { AssetStatus } from "@prisma/client";
 import {
   AssetFormModal,
@@ -97,15 +98,15 @@ export function AssetDetailView({
   const getStatusBadge = (status: AssetStatus) => {
     switch (status) {
       case AssetStatus.ASSIGNED:
-        return <Badge variant="success">ASSIGNED</Badge>;
+        return <Badge variant="success">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.IN_STORAGE:
-        return <Badge variant="info">IN STORAGE</Badge>;
+        return <Badge variant="info">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.IN_MAINTENANCE:
-        return <Badge variant="warning">IN MAINTENANCE</Badge>;
+        return <Badge variant="warning">{formatEnumLabel(status)}</Badge>;
       case AssetStatus.RETIRED:
-        return <Badge variant="destructive">RETIRED</Badge>;
+        return <Badge variant="destructive">{formatEnumLabel(status)}</Badge>;
       default:
-        return <Badge variant="outline">{status.replace("_", " ")}</Badge>;
+        return <Badge variant="outline">{formatEnumLabel(status)}</Badge>;
     }
   };
 
@@ -205,8 +206,8 @@ export function AssetDetailView({
                       {asset.assetTag}
                     </span>
                     {getStatusBadge(asset.status)}
-                    <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {asset.type}
+                    <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      {formatEnumLabel(asset.type)}
                     </span>
                   </div>
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-1">

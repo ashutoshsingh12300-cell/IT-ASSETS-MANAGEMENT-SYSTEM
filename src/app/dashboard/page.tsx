@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import { AssetStatus, MaintenanceStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -134,7 +135,7 @@ export default async function DashboardPage() {
                           {asset.model}
                         </h3>
                       </div>
-                      <Badge variant="success">{asset.status}</Badge>
+                      <Badge variant="success">{formatEnumLabel(asset.status)}</Badge>
                     </div>
 
                     <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -217,7 +218,7 @@ export default async function DashboardPage() {
                             )}
                           </td>
                           <td className="px-6 py-4">
-                            <Badge variant="success">{seat.status}</Badge>
+                            <Badge variant="success">{formatEnumLabel(seat.status)}</Badge>
                           </td>
                         </tr>
                       ))}
@@ -580,7 +581,7 @@ export default async function DashboardPage() {
                   Subscriptions expiring soonest, sorted chronologically by renewal date
                 </p>
               </div>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-5 bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
                 Action Required
               </span>
             </div>
@@ -621,13 +622,13 @@ export default async function DashboardPage() {
                       </div>
 
                       {lic.status === "EXPIRED" || daysUntil < 0 ? (
-                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
+                        <div className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold leading-5 bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
                           <span>Overdue</span>
                         </div>
                       ) : (
-                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
+                        <div className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold leading-5 bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
                           <span>{daysUntil}d</span>
                         </div>
                       )}
@@ -664,7 +665,7 @@ export default async function DashboardPage() {
                 </p>
               </div>
               {warrantyExpiringSoon.length > 0 && (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-5 bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900">
                   Expiring Soon
                 </span>
               )}
@@ -711,8 +712,8 @@ export default async function DashboardPage() {
                         <span className="text-xs text-slate-500 hidden sm:inline">
                           {new Date(asset.warrantyExpires!).toLocaleDateString()}
                         </span>
-                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
+                        <div className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold leading-5 bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900">
+                          <Clock className="h-3 w-3 shrink-0" />
                           <span>{daysLeft}d left</span>
                         </div>
                       </div>
@@ -746,7 +747,7 @@ export default async function DashboardPage() {
                 </p>
               </div>
               {warrantyExpired.length > 0 && (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-5 bg-red-500/10 text-red-600 border border-red-200 dark:border-red-900">
                   Expired
                 </span>
               )}
@@ -790,8 +791,8 @@ export default async function DashboardPage() {
                         <span className="text-xs text-slate-500 hidden sm:inline">
                           Expired: {new Date(asset.warrantyExpires!).toLocaleDateString()}
                         </span>
-                        <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
+                        <div className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold leading-5 bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
                           <span>Expired</span>
                         </div>
                       </div>

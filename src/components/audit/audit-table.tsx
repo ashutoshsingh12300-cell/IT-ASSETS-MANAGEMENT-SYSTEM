@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AuditAction } from "@prisma/client";
 import { exportFilteredAuditLogs, ExportedAuditRow } from "@/actions/audit";
 import { exportRowsToCsv, CsvColumn } from "@/lib/csv-export";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   ShieldAlert,
   Search,
@@ -363,7 +364,7 @@ export function AuditTable({
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 <th className="px-5 py-3.5 whitespace-nowrap">Time</th>
                 <th className="px-5 py-3.5 whitespace-nowrap">Actor</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Action</th>
+                <th className="px-5 py-3.5 whitespace-nowrap min-w-[110px]">Action</th>
                 <th className="px-5 py-3.5 whitespace-nowrap">Entity Type</th>
                 <th className="px-5 py-3.5 whitespace-nowrap">Target Entity</th>
                 <th className="px-5 py-3.5 min-w-[320px]">Readable Summary</th>
@@ -403,13 +404,15 @@ export function AuditTable({
                       </td>
 
                       {/* Actor */}
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-5 py-3.5 whitespace-nowrap max-w-[200px]">
                         {log.actor ? (
                           <div>
-                            <div className="font-semibold text-slate-900 dark:text-white">
+                            <div className="font-semibold text-slate-900 dark:text-white truncate" title={log.actor.name || undefined}>
                               {log.actor.name}
                             </div>
-                            <div className="text-[11px] text-slate-400">{log.actor.email}</div>
+                            <div className="text-[11px] text-slate-400 truncate" title={log.actor.email || undefined}>
+                              {log.actor.email}
+                            </div>
                           </div>
                         ) : (
                           <span className="font-medium text-slate-400 italic">System</span>
@@ -417,18 +420,18 @@ export function AuditTable({
                       </td>
 
                       {/* Action */}
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-5 py-3.5 whitespace-nowrap min-w-[110px]">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${actionStyle}`}
+                          className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold leading-5 border uppercase tracking-wider ${actionStyle}`}
                         >
-                          {log.action}
+                          {formatEnumLabel(log.action)}
                         </span>
                       </td>
 
                       {/* Entity Type */}
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {log.entityType}
+                          {formatEnumLabel(log.entityType)}
                         </span>
                       </td>
 

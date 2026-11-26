@@ -3,6 +3,8 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   Laptop,
   KeyRound,
@@ -213,7 +215,7 @@ export function UserTable({
               <tr>
                 <th className="px-6 py-3.5 font-semibold">Employee</th>
                 <th className="px-6 py-3.5 font-semibold">Department &amp; Title</th>
-                <th className="px-6 py-3.5 font-semibold">System Role</th>
+                <th className="px-6 py-3.5 font-semibold min-w-[110px]">System Role</th>
                 <th className="px-6 py-3.5 font-semibold">Hardware Held</th>
                 <th className="px-6 py-3.5 font-semibold">SaaS Seats Held</th>
                 <th className="px-6 py-3.5 font-semibold text-right">Actions</th>
@@ -257,21 +259,22 @@ export function UserTable({
                               .slice(0, 2)
                               .toUpperCase()}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 max-w-[200px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <Link
                                 href={`/users/${u.id}`}
-                                className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate"
+                                title={u.name}
                               >
                                 {u.name}
                               </Link>
                               {u.isActive === false && (
-                                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-400 border border-red-200 dark:border-red-800">
+                                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-400 border border-red-200 dark:border-red-800 whitespace-nowrap shrink-0">
                                   Inactive
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={u.email}>
                               {u.email}
                             </div>
                           </div>
@@ -289,16 +292,16 @@ export function UserTable({
                       </td>
 
                       {/* Role */}
-                      <td className="px-6 py-4">
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          {u.role}
-                        </span>
+                      <td className="px-6 py-4 min-w-[110px]">
+                        <Badge variant="outline">
+                          {formatEnumLabel(u.role)}
+                        </Badge>
                       </td>
 
                       {/* Hardware Count */}
                       <td className="px-6 py-4">
                         {u.assignedAssetsCount > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                             <Laptop className="h-3.5 w-3.5" />
                             {u.assignedAssetsCount} device(s)
                           </span>
@@ -312,7 +315,7 @@ export function UserTable({
                       {/* SaaS Count */}
                       <td className="px-6 py-4">
                         {u.licenseSeatsCount > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                             <KeyRound className="h-3.5 w-3.5" />
                             {u.licenseSeatsCount} seat(s)
                           </span>

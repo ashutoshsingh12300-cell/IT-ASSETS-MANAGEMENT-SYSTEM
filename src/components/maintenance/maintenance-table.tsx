@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { MaintenanceStatus, MaintenanceType } from "@prisma/client";
 import { useCurrency } from "@/providers/currency-provider";
+import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   LogMaintenanceModal,
   UpdateTicketStatusModal,
@@ -134,27 +136,33 @@ export function MaintenanceTable({
     switch (status) {
       case MaintenanceStatus.SCHEDULED:
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-            SCHEDULED
-          </span>
+          <Badge variant="warning">
+            {formatEnumLabel(status)}
+          </Badge>
         );
       case MaintenanceStatus.IN_PROGRESS:
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-            IN PROGRESS
-          </span>
+          <Badge variant="info">
+            {formatEnumLabel(status)}
+          </Badge>
         );
       case MaintenanceStatus.COMPLETED:
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-            COMPLETED
-          </span>
+          <Badge variant="success">
+            {formatEnumLabel(status)}
+          </Badge>
         );
       case MaintenanceStatus.CANCELLED:
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-            CANCELLED
-          </span>
+          <Badge variant="outline">
+            {formatEnumLabel(status)}
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="outline">
+            {formatEnumLabel(status)}
+          </Badge>
         );
     }
   };
@@ -162,13 +170,15 @@ export function MaintenanceTable({
   const getTypeBadge = (type: MaintenanceType) => {
     switch (type) {
       case MaintenanceType.REPAIR:
-        return <span className="font-semibold text-red-600 dark:text-red-400">REPAIR</span>;
+        return <span className="font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">{formatEnumLabel(type)}</span>;
       case MaintenanceType.PREVENTATIVE:
-        return <span className="font-semibold text-emerald-600 dark:text-emerald-400">PREVENTATIVE</span>;
+        return <span className="font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{formatEnumLabel(type)}</span>;
       case MaintenanceType.UPGRADE:
-        return <span className="font-semibold text-indigo-600 dark:text-indigo-400">UPGRADE</span>;
+        return <span className="font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{formatEnumLabel(type)}</span>;
       case MaintenanceType.INSPECTION:
-        return <span className="font-semibold text-purple-600 dark:text-purple-400">INSPECTION</span>;
+        return <span className="font-semibold text-purple-600 dark:text-purple-400 whitespace-nowrap">{formatEnumLabel(type)}</span>;
+      default:
+        return <span className="font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">{formatEnumLabel(type)}</span>;
     }
   };
 
@@ -259,7 +269,7 @@ export function MaintenanceTable({
                 <th className="px-6 py-4">Title &amp; Type</th>
                 <th
                   onClick={() => handleSort("status")}
-                  className="px-6 py-4 cursor-pointer hover:text-slate-900 dark:hover:text-white"
+                  className="px-6 py-4 cursor-pointer hover:text-slate-900 dark:hover:text-white min-w-[110px]"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Status</span>
@@ -335,7 +345,7 @@ export function MaintenanceTable({
                     </td>
 
                     {/* Status */}
-                    <td className="px-6 py-4">{getStatusBadge(ticket.status)}</td>
+                    <td className="px-6 py-4 min-w-[110px]">{getStatusBadge(ticket.status)}</td>
 
                     {/* Cost (respects active currency) */}
                     <td className="px-6 py-4">
@@ -362,17 +372,22 @@ export function MaintenanceTable({
                     </td>
 
                     {/* Technician / Reporter */}
-                    <td className="px-6 py-4 text-[11px]">
+                    <td className="px-6 py-4 text-[11px] max-w-[200px]">
                       {ticket.performedBy ? (
-                        <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
-                          <User className="h-3 w-3 text-slate-400" />
-                          <span>{ticket.performedBy.name}</span>
+                        <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 min-w-0">
+                          <User className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span className="truncate" title={ticket.performedBy.name}>
+                            {ticket.performedBy.name}
+                          </span>
                         </div>
                       ) : (
                         <span className="text-slate-400 italic">Unassigned tech</span>
                       )}
                       {ticket.reportedBy && (
-                        <div className="text-slate-400 text-[10px]">
+                        <div
+                          className="text-slate-400 text-[10px] truncate mt-0.5"
+                          title={`Reported by: ${ticket.reportedBy.name}`}
+                        >
                           Reported by: {ticket.reportedBy.name}
                         </div>
                       )}

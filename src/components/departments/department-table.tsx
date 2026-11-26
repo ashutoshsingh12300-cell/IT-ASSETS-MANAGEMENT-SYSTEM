@@ -190,21 +190,21 @@ export function DepartmentTable({ departments }: DepartmentTableProps) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             title="Active Employees"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0 leading-5"
                           >
                             <Users className="h-3 w-3 text-slate-400" />
                             {dept.usersCount} staff
                           </span>
                           <span
                             title="Hardware Assets"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0 leading-5"
                           >
                             <Laptop className="h-3 w-3 text-blue-500" />
                             {dept.hardwareAssetsCount} assets
                           </span>
                           <span
                             title="SaaS Licenses"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 whitespace-nowrap shrink-0 leading-5"
                           >
                             <KeyRound className="h-3 w-3 text-indigo-500" />
                             {dept.saasLicensesCount} licenses

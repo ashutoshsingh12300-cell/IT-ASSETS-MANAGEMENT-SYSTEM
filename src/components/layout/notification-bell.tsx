@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getNavbarAlerts, NavbarAlertsData } from "@/actions/alerts";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   Bell,
   Calendar,
@@ -192,11 +193,11 @@ export function NotificationBell() {
                             {lic.name}
                           </span>
                           {lic.isOverdue ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900 whitespace-nowrap shrink-0">
                               Overdue
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 whitespace-nowrap shrink-0">
                               Due in {lic.daysUntil}d
                             </span>
                           )}
@@ -225,7 +226,7 @@ export function NotificationBell() {
                           <span className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 transition-colors">
                             {w.assetTag}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900 whitespace-nowrap shrink-0">
                             Expires in {w.daysUntil}d
                           </span>
                         </div>
@@ -257,7 +258,7 @@ export function NotificationBell() {
                             variant={m.status === "IN_PROGRESS" ? "warning" : "info"}
                             className="text-[9px] px-1.5 py-0"
                           >
-                            {m.status.replace("_", " ")}
+                            {formatEnumLabel(m.status)}
                           </Badge>
                         </div>
                         <div className="text-[11px] text-slate-400">

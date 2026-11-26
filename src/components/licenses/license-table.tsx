@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { formatEnumLabel } from "@/lib/utils";
 import {
   calculateMonthlyCost,
   getDaysUntilRenewal,
@@ -198,7 +199,7 @@ export function LicenseTable({
                 <th className="px-5 py-3">Seat Occupancy</th>
                 <th className="px-5 py-3">Monthly Equivalent</th>
                 <th className="px-5 py-3">Billed Cycle</th>
-                <th className="px-5 py-3">Renewal</th>
+                <th className="px-5 py-3 min-w-[110px]">Renewal</th>
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -321,13 +322,13 @@ export function LicenseTable({
                         <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           {format(Number(lic.costPerCycle))}
                         </div>
-                        <div className="text-[11px] text-slate-400 uppercase tracking-wider font-mono">
-                          {lic.billingCycle}
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          {formatEnumLabel(lic.billingCycle)}
                         </div>
                       </td>
 
                       {/* Computed Renewal Badge (Overdue, Due soon, OK computed dynamically from renewalDate; CANCELLED excluded) */}
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 min-w-[110px]">
                         <div className="space-y-1">
                           {lic.status === "CANCELLED" ? (
                             <span className="text-slate-400 text-xs font-medium">—</span>
@@ -337,7 +338,7 @@ export function LicenseTable({
                             </Badge>
                           ) : daysUntil <= 30 ? (
                             <Badge variant="warning" className="font-bold">
-                              Due soon
+                              Due Soon
                             </Badge>
                           ) : (
                             <Badge variant="success" className="font-bold">
