@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { AssetStatus, MaintenanceStatus, UserRole } from "@prisma/client";
 import { requireRole } from "@/lib/authz";
+import { handleActionError } from "@/lib/action-errors";
 
 export interface LicenseAlertItem {
   id: string;
@@ -60,9 +61,10 @@ export async function getNavbarAlerts(): Promise<{
     const sixtyDaysFromNow = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
 
     const [renewingLicenses, expiringWarranties, openMaintenance] = await Promise.all([
-      // 1. Licenses renewing in 30 days or overdue
+      // 1. Licenses renewing in 30 days or overdue (excluding CANCELLED)
       prisma.saaSLicense.findMany({
         where: {
+          status: { not: "CANCELLED" },
           renewalDate: { lte: thirtyDaysFromNow },
         },
         select: {
@@ -120,7 +122,7 @@ export async function getNavbarAlerts(): Promise<{
         name: lic.name,
         renewalDate: lic.renewalDate.toISOString(),
         daysUntil,
-        isOverdue: daysUntil < 0,
+        isOverdue: lic.status === "EXPIRED" || daysUntil < 0,
       };
     });
 
@@ -157,6 +159,6 @@ export async function getNavbarAlerts(): Promise<{
       },
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to fetch navbar alerts" };
+    return handleActionError(error, "Failed to fetch navbar alerts");
   }
 }

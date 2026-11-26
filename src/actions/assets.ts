@@ -4,20 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { assetFormSchema, AssetFormValues } from "@/lib/validations/asset";
 import { AssetStatus, AuditAction, MaintenanceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { requireRole } from "@/lib/authz";
 
-export type ActionSuccess<T = any> = { success: true; data: T };
-export type ActionError = { success: false; error: string };
-export type ActionResult<T = any> = ActionSuccess<T> | ActionError;
+import { handleActionError, ActionError } from "@/lib/action-errors";
 
-function handleActionError(error: any): ActionError {
-  if (error instanceof z.ZodError) {
-    const messages = error.issues.map((i) => i.message).join(", ");
-    return { success: false, error: messages };
-  }
-  return { success: false, error: error.message || "An unexpected error occurred" };
-}
+export type ActionSuccess<T = any> = { success: true; data: T };
+export type { ActionError };
+export type ActionResult<T = any> = ActionSuccess<T> | ActionError;
 
 export async function createAsset(data: AssetFormValues) {
   try {
@@ -572,7 +565,9 @@ export async function changeAssetStatus(assetId: string, newStatus: AssetStatus,
 
 /**
  * Bulk imports hardware assets from validated CSV rows.
- * Skips duplicates by assetTag or serialNumber.
+ * Rejects more than 500 rows.
+ * Returns { imported, skippedDuplicates, invalid: [{ row, errors }] }
+ * so submitted = imported + skipped + invalid.
  * All inserts and the single AuditLog entry run in one transaction.
  * Costs in the input are USD.
  */
@@ -586,6 +581,11 @@ export async function importAssets(rows: AssetFormValues[]) {
 
     if (!Array.isArray(rows) || rows.length === 0) {
       return { success: false, error: "No asset records provided for import." };
+    }
+
+    // (2) Reject more than 500 rows
+    if (rows.length > 500) {
+      return { success: false, error: "Cannot import more than 500 rows at a time." };
     }
 
     const result = await prisma.$transaction(
@@ -602,11 +602,21 @@ export async function importAssets(rows: AssetFormValues[]) {
         const seenBatchSerials = new Set<string>();
 
         const createdAssets: any[] = [];
-        let skippedCount = 0;
+        let skippedDuplicates = 0;
+        const invalid: { row: number; errors: string[] }[] = [];
 
-        for (const row of rows) {
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const rowNumber = i + 1;
+
           const parsed = assetFormSchema.safeParse(row);
           if (!parsed.success) {
+            invalid.push({
+              row: rowNumber,
+              errors: parsed.error.issues.map(
+                (iss) => `${iss.path.join(".") || "field"}: ${iss.message}`
+              ),
+            });
             continue;
           }
 
@@ -621,7 +631,7 @@ export async function importAssets(rows: AssetFormValues[]) {
             seenBatchTags.has(tagLower) ||
             seenBatchSerials.has(serialLower)
           ) {
-            skippedCount++;
+            skippedDuplicates++;
             continue;
           }
 
@@ -663,16 +673,22 @@ export async function importAssets(rows: AssetFormValues[]) {
               source: "CSV_IMPORT",
               totalSubmitted: rows.length,
               importedCount: createdAssets.length,
-              skippedDuplicatesCount: skippedCount,
+              skippedDuplicatesCount: skippedDuplicates,
+              invalidCount: invalid.length,
               importedTags: createdAssets.map((a) => a.assetTag),
-              message: `Imported ${createdAssets.length} assets from CSV (${skippedCount} duplicates skipped)`,
+              message: `Imported ${createdAssets.length} assets from CSV (${skippedDuplicates} duplicates skipped, ${invalid.length} invalid)`,
             },
           },
         });
 
         return {
+          imported: createdAssets.length,
+          skippedDuplicates,
+          invalid,
+          // Backwards compatibility fields
           importedCount: createdAssets.length,
-          skippedCount,
+          skippedCount: skippedDuplicates,
+          totalSubmitted: rows.length,
         };
       },
       {

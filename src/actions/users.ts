@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import { handleActionError } from "@/lib/action-errors";
 import { clearLoginAttempts } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import {
@@ -115,10 +116,7 @@ export async function createUser(input: CreateUserFormValues) {
       },
     };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to create user.",
-    };
+    return handleActionError(error, "Failed to create user.");
   }
 }
 
@@ -212,10 +210,7 @@ export async function updateUser(userId: string, input: UpdateUserFormValues) {
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to update user.",
-    };
+    return handleActionError(error, "Failed to update user.");
   }
 }
 
@@ -274,10 +269,7 @@ export async function reactivateUser(userId: string) {
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to reactivate user.",
-    };
+    return handleActionError(error, "Failed to reactivate user.");
   }
 }
 
@@ -465,10 +457,7 @@ export async function deactivateAndOffboardEmployee(
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to offboard employee.",
-    };
+    return handleActionError(error, "Failed to offboard employee.");
   }
 }
 
@@ -548,9 +537,6 @@ export async function resetUserPassword(userId: string) {
       },
     };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to reset user password.",
-    };
+    return handleActionError(error, "Failed to reset user password.");
   }
 }

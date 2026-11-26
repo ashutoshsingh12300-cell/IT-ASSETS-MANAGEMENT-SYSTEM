@@ -15,20 +15,13 @@ import {
   UserRole,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { getSessionUser, requireRole } from "@/lib/authz";
 
-export type ActionSuccess<T = any> = { success: true; data: T };
-export type ActionError = { success: false; error: string };
-export type ActionResult<T = any> = ActionSuccess<T> | ActionError;
+import { handleActionError, ActionError } from "@/lib/action-errors";
 
-function handleActionError(error: any): ActionError {
-  if (error instanceof z.ZodError) {
-    const messages = error.issues.map((i) => i.message).join(", ");
-    return { success: false, error: messages };
-  }
-  return { success: false, error: error.message || "An unexpected error occurred" };
-}
+export type ActionSuccess<T = any> = { success: true; data: T };
+export type { ActionError };
+export type ActionResult<T = any> = ActionSuccess<T> | ActionError;
 
 const VALID_MAINTENANCE_TRANSITIONS: Record<MaintenanceStatus, MaintenanceStatus[]> = {
   [MaintenanceStatus.SCHEDULED]: [MaintenanceStatus.IN_PROGRESS, MaintenanceStatus.CANCELLED],

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import { handleActionError } from "@/lib/action-errors";
 import { vendorFormSchema, VendorFormValues } from "@/lib/validations/vendor";
 
 export async function createVendor(input: VendorFormValues) {
@@ -69,10 +70,7 @@ export async function createVendor(input: VendorFormValues) {
 
     return { success: true, data: vendor };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to create vendor.",
-    };
+    return handleActionError(error, "Failed to create vendor.");
   }
 }
 
@@ -146,10 +144,7 @@ export async function updateVendor(id: string, input: VendorFormValues) {
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to update vendor.",
-    };
+    return handleActionError(error, "Failed to update vendor.");
   }
 }
 
@@ -212,9 +207,6 @@ export async function deleteVendor(id: string) {
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to delete vendor.",
-    };
+    return handleActionError(error, "Failed to delete vendor.");
   }
 }

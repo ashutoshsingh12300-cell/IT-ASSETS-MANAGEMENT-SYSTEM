@@ -370,9 +370,14 @@ export default async function DashboardPage() {
 
   // -------------------------------------------------------------------------
   // Panel: Renewals due in 30 days (sorted by renewalDate ascending)
+  // Excludes CANCELLED licenses; keeps EXPIRED ones as Overdue
   // -------------------------------------------------------------------------
   const renewalsDueIn30Days = licenses
-    .filter((lic) => new Date(lic.renewalDate) <= thirtyDaysFromNow)
+    .filter(
+      (lic) =>
+        lic.status !== "CANCELLED" &&
+        (lic.status === "EXPIRED" || new Date(lic.renewalDate) <= thirtyDaysFromNow)
+    )
     .sort((a, b) => new Date(a.renewalDate).getTime() - new Date(b.renewalDate).getTime());
 
   return (
@@ -615,7 +620,7 @@ export default async function DashboardPage() {
                         </div>
                       </div>
 
-                      {daysUntil < 0 ? (
+                      {lic.status === "EXPIRED" || daysUntil < 0 ? (
                         <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3" />
                           <span>Overdue</span>

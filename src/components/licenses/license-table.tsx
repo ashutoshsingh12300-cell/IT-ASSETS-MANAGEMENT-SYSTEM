@@ -90,6 +90,8 @@ export function LicenseTable({
       {
         header: "Renewal",
         accessor: (l) => {
+          if (l.status === "CANCELLED") return "—";
+          if (l.status === "EXPIRED") return "Overdue";
           const daysUntil = getDaysUntilRenewal(l.renewalDate);
           return daysUntil < 0 ? "Overdue" : daysUntil <= 30 ? "Due soon" : "OK";
         },
@@ -324,10 +326,12 @@ export function LicenseTable({
                         </div>
                       </td>
 
-                      {/* Computed Renewal Badge (Overdue, Due soon, OK computed dynamically from renewalDate) */}
+                      {/* Computed Renewal Badge (Overdue, Due soon, OK computed dynamically from renewalDate; CANCELLED excluded) */}
                       <td className="px-5 py-4">
                         <div className="space-y-1">
-                          {daysUntil < 0 ? (
+                          {lic.status === "CANCELLED" ? (
+                            <span className="text-slate-400 text-xs font-medium">—</span>
+                          ) : lic.status === "EXPIRED" || daysUntil < 0 ? (
                             <Badge variant="destructive" className="font-bold">
                               Overdue
                             </Badge>
@@ -340,20 +344,22 @@ export function LicenseTable({
                               OK
                             </Badge>
                           )}
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="h-3 w-3 opacity-60" />
-                            <span>{new Date(lic.renewalDate).toLocaleDateString()}</span>
-                            {daysUntil >= 0 && daysUntil <= 30 && (
-                              <span className="text-amber-600 dark:text-amber-400 font-semibold font-mono">
-                                ({daysUntil}d)
-                              </span>
-                            )}
-                            {daysUntil < 0 && (
-                              <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
-                                ({Math.abs(daysUntil)}d ago)
-                              </span>
-                            )}
-                          </div>
+                          {lic.status !== "CANCELLED" && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                              <Calendar className="h-3 w-3 opacity-60" />
+                              <span>{new Date(lic.renewalDate).toLocaleDateString()}</span>
+                              {lic.status !== "EXPIRED" && daysUntil >= 0 && daysUntil <= 30 && (
+                                <span className="text-amber-600 dark:text-amber-400 font-semibold font-mono">
+                                  ({daysUntil}d)
+                                </span>
+                              )}
+                              {(lic.status === "EXPIRED" || daysUntil < 0) && (
+                                <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
+                                  ({Math.abs(daysUntil)}d ago)
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </td>
 

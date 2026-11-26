@@ -50,6 +50,7 @@ export function SeatUsageImportModal({
   const [result, setResult] = React.useState<{
     updatedCount: number;
     unmatchedEmails: string[];
+    invalidCount?: number;
   } | null>(null);
 
   // Reset modal state on open/close
@@ -118,6 +119,11 @@ export function SeatUsageImportModal({
           return;
         }
 
+        if (results.data.length > 1000) {
+          setParseError("Cannot import more than 1000 rows at a time.");
+          return;
+        }
+
         const activeEmailMap = new Map<string, string>();
         activeSeats.forEach((s) => {
           if (s.user?.email) {
@@ -157,12 +163,15 @@ export function SeatUsageImportModal({
 
           // Validate date
           const parsedDate = new Date(rawDate);
+          const now = new Date();
           const isValidDate = rawDate.length > 0 && !isNaN(parsedDate.getTime());
+          const isFutureDate = isValidDate && parsedDate > now;
 
-          if (!isValidEmail || !isValidDate) {
+          if (!isValidEmail || !isValidDate || isFutureDate) {
             const errs: string[] = [];
             if (!isValidEmail) errs.push("Invalid email format");
             if (!isValidDate) errs.push("Invalid date format (use YYYY-MM-DD)");
+            if (isFutureDate) errs.push("Date cannot be in the future");
             parsedRows.push({
               rowNumber,
               email: rawEmail || "—",
@@ -209,13 +218,13 @@ export function SeatUsageImportModal({
 
   // Execute import
   const handleImportUsage = async () => {
-    if (validRowsToSubmit.length === 0) return;
+    if (rows.length === 0) return;
 
     try {
       setIsImporting(true);
       setServerError(null);
 
-      const payload = validRowsToSubmit.map((r) => ({
+      const payload = rows.map((r) => ({
         userEmail: r.email,
         lastUsedDate: r.lastUsedDate,
       }));
@@ -479,6 +488,16 @@ export function SeatUsageImportModal({
                     ))}
                   </ul>
                 </div>
+              </div>
+            )}
+
+            {/* Invalid Rows Notice */}
+            {result.invalidCount !== undefined && result.invalidCount > 0 && (
+              <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/60 dark:bg-red-950/20 text-xs text-red-700 dark:text-red-400 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong>{result.invalidCount} invalid row(s)</strong> (malformed email, invalid date, or future date) were rejected and skipped.
+                </span>
               </div>
             )}
 

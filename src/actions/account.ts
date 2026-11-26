@@ -1,11 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { AuditAction } from "@prisma/client";
 import { getSessionUser } from "@/lib/authz";
 import { changePasswordSchema, ChangePasswordValues } from "@/lib/validations/account";
+import { handleActionError } from "@/lib/action-errors";
 
 export async function changePassword(data: ChangePasswordValues) {
   try {
@@ -76,13 +76,6 @@ export async function changePassword(data: ChangePasswordValues) {
 
     return { success: true, message: "Your password has been changed successfully." };
   } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      const messages = error.issues.map((i) => i.message).join(", ");
-      return { success: false, error: messages };
-    }
-    return {
-      success: false,
-      error: error?.message || "An unexpected error occurred while changing password.",
-    };
+    return handleActionError(error, "An unexpected error occurred while changing password.");
   }
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { UserRole, AuditAction, Prisma } from "@prisma/client";
 import { formatAuditSummary } from "@/lib/audit-format";
+import { handleActionError } from "@/lib/action-errors";
 
 export interface AuditFilterParams {
   action?: string;
@@ -223,9 +224,6 @@ export async function exportFilteredAuditLogs(filters: AuditFilterParams = {}): 
 
     return { success: true, data: exportRows };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error?.message || "Failed to export audit logs",
-    };
+    return handleActionError(error, "Failed to export audit logs");
   }
 }

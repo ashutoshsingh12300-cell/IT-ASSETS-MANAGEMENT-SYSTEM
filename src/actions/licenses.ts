@@ -8,6 +8,7 @@ import {
 import { AuditAction, LicenseStatus, Prisma, SeatStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import { handleActionError } from "@/lib/action-errors";
 
 export async function createLicense(data: LicenseFormValues) {
   try {
@@ -52,7 +53,7 @@ export async function createLicense(data: LicenseFormValues) {
     revalidatePath("/dashboard");
     return { success: true, data: license };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to create license" };
+    return handleActionError(error, "Failed to create license");
   }
 }
 
@@ -122,7 +123,7 @@ export async function updateLicense(id: string, data: LicenseFormValues) {
     revalidatePath("/dashboard");
     return { success: true, data: updatedLicense };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to update license" };
+    return handleActionError(error, "Failed to update license");
   }
 }
 
@@ -179,7 +180,7 @@ export async function deleteLicense(id: string, forceRevokeSeats: boolean = fals
     revalidatePath("/dashboard");
     return { success: true, data: result };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to delete license" };
+    return handleActionError(error, "Failed to delete license");
   }
 }
 
@@ -307,7 +308,7 @@ export async function assignSeat(licenseId: string, userId: string, notes?: stri
     revalidatePath("/dashboard");
     return { success: true, data: result };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to assign seat" };
+    return handleActionError(error, "Failed to assign seat");
   }
 }
 
@@ -371,7 +372,7 @@ export async function revokeSeat(seatId: string, notes?: string) {
     revalidatePath("/dashboard");
     return { success: true };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to revoke seat" };
+    return handleActionError(error, "Failed to revoke seat");
   }
 }
 
@@ -434,7 +435,7 @@ export async function markSeatUsedToday(seatId: string) {
     revalidatePath("/dashboard");
     return { success: true };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to mark seat as used today." };
+    return handleActionError(error, "Failed to mark seat as used today.");
   }
 }
 
@@ -455,6 +456,11 @@ export async function importSeatUsage(
 
     if (!Array.isArray(rows) || rows.length === 0) {
       return { success: false, error: "No usage data provided in CSV." };
+    }
+
+    // (3) Reject more than 1000 rows
+    if (rows.length > 1000) {
+      return { success: false, error: "Cannot import more than 1000 rows at a time." };
     }
 
     const license = await prisma.saaSLicense.findUnique({
@@ -479,15 +485,44 @@ export async function importSeatUsage(
       }
     }
 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const now = new Date();
     const seatUpdates = new Map<string, { lastUsedAt: Date; email: string }>();
     const unmatchedEmails: string[] = [];
+    let invalidCount = 0;
+    const invalidRows: { row: number; error: string }[] = [];
 
-    for (const row of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNumber = i + 1;
       const email = row.userEmail?.trim();
-      if (!email) continue;
+      const rawDate = row.lastUsedDate?.trim();
 
-      const parsedDate = new Date(row.lastUsedDate);
-      if (isNaN(parsedDate.getTime())) continue;
+      if (!email || !emailRegex.test(email)) {
+        invalidCount++;
+        invalidRows.push({ row: rowNumber, error: "Invalid email format" });
+        continue;
+      }
+
+      if (!rawDate) {
+        invalidCount++;
+        invalidRows.push({ row: rowNumber, error: "Missing usage date" });
+        continue;
+      }
+
+      const parsedDate = new Date(rawDate);
+      if (isNaN(parsedDate.getTime())) {
+        invalidCount++;
+        invalidRows.push({ row: rowNumber, error: "Invalid date format" });
+        continue;
+      }
+
+      // Reject dates in the future
+      if (parsedDate > now) {
+        invalidCount++;
+        invalidRows.push({ row: rowNumber, error: "Date cannot be in the future" });
+        continue;
+      }
 
       const seat = emailToSeatMap.get(email.toLowerCase());
       if (seat) {
@@ -526,8 +561,9 @@ export async function importSeatUsage(
               totalRows: rows.length,
               updatedCount: seatUpdates.size,
               unmatchedCount: unmatchedEmails.length,
+              invalidCount,
               unmatchedEmails,
-              message: `Imported usage CSV for ${license.name}: updated ${seatUpdates.size} seats (${unmatchedEmails.length} unmatched emails)`,
+              message: `Imported usage CSV for ${license.name}: updated ${seatUpdates.size} seats (${unmatchedEmails.length} unmatched emails, ${invalidCount} invalid rows)`,
             },
           },
         });
@@ -545,11 +581,18 @@ export async function importSeatUsage(
     return {
       success: true,
       data: {
+        updated: seatUpdates.size,
         updatedCount: seatUpdates.size,
+        unmatched: unmatchedEmails.length,
+        unmatchedCount: unmatchedEmails.length,
         unmatchedEmails,
+        invalid: invalidCount,
+        invalidCount,
+        invalidRows,
+        totalSubmitted: rows.length,
       },
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to import seat usage." };
+    return handleActionError(error, "Failed to import seat usage.");
   }
 }

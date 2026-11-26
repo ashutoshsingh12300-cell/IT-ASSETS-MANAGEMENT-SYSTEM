@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import { handleActionError } from "@/lib/action-errors";
 import {
   departmentFormSchema,
   DepartmentFormValues,
@@ -79,10 +80,7 @@ export async function createDepartment(input: DepartmentFormValues) {
 
     return { success: true, data: department };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to create department.",
-    };
+    return handleActionError(error, "Failed to create department.");
   }
 }
 
@@ -163,10 +161,7 @@ export async function updateDepartment(id: string, input: DepartmentFormValues) 
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to update department.",
-    };
+    return handleActionError(error, "Failed to update department.");
   }
 }
 
@@ -233,9 +228,6 @@ export async function deleteDepartment(id: string) {
 
     return { success: true, data: result };
   } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Failed to delete department.",
-    };
+    return handleActionError(error, "Failed to delete department.");
   }
 }

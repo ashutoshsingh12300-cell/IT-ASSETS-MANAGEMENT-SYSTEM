@@ -51,8 +51,11 @@ export function AssetImportModal({
   const [isConfirming, setIsConfirming] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
   const [importResult, setImportResult] = React.useState<{
-    importedCount: number;
-    skippedCount: number;
+    imported: number;
+    skippedDuplicates: number;
+    invalid: { row: number; errors: string[] }[];
+    importedCount?: number;
+    skippedCount?: number;
   } | null>(null);
   const [serverError, setServerError] = React.useState<string | null>(null);
 
@@ -114,6 +117,11 @@ export function AssetImportModal({
 
         if (results.data.length === 0) {
           setParseError("The selected CSV file contains no data rows.");
+          return;
+        }
+
+        if (results.data.length > 500) {
+          setParseError("Cannot import more than 500 rows at a time.");
           return;
         }
 
@@ -253,13 +261,13 @@ export function AssetImportModal({
 
   // Execute import
   const handleConfirmImport = async () => {
-    if (validRows.length === 0) return;
+    if (rows.length === 0) return;
 
     try {
       setIsImporting(true);
       setServerError(null);
 
-      const payload = validRows.map((r) => r.data);
+      const payload = rows.map((r) => r.data);
       const res = await importAssets(payload);
 
       if (!res.success) {
@@ -271,14 +279,22 @@ export function AssetImportModal({
         });
         setIsImporting(false);
       } else {
+        const imported = res.data?.imported ?? res.data?.importedCount ?? 0;
+        const skipped = res.data?.skippedDuplicates ?? res.data?.skippedCount ?? 0;
         toast({
           title: "Assets Imported",
-          description: `Successfully imported ${res.data?.importedCount ?? 0} assets (${res.data?.skippedCount ?? 0} skipped).`,
+          description: `Successfully imported ${imported} assets (${skipped} skipped).`,
           variant: "success",
         });
         setIsImporting(false);
         setIsConfirming(false);
-        setImportResult(res.data ?? { importedCount: 0, skippedCount: 0 });
+        setImportResult(
+          res.data ?? {
+            imported: 0,
+            skippedDuplicates: 0,
+            invalid: [],
+          }
+        );
       }
     } catch (err: any) {
       setServerError(err.message || "An unexpected error occurred during import.");
@@ -572,12 +588,37 @@ export function AssetImportModal({
                 Import Completed Successfully!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Created <strong className="text-emerald-600 dark:text-emerald-400">{importResult.importedCount}</strong> new hardware assets.
-                {importResult.skippedCount > 0 && (
-                  <span> Skipped <strong className="text-amber-600 dark:text-amber-400">{importResult.skippedCount}</strong> duplicate records.</span>
+                Created <strong className="text-emerald-600 dark:text-emerald-400">{importResult.imported ?? importResult.importedCount ?? 0}</strong> new hardware assets.
+                {(importResult.skippedDuplicates ?? importResult.skippedCount ?? 0) > 0 && (
+                  <span> Skipped <strong className="text-amber-600 dark:text-amber-400">{importResult.skippedDuplicates ?? importResult.skippedCount ?? 0}</strong> duplicate records.</span>
                 )}
               </p>
             </div>
+
+            {/* Show invalid rows and reasons in the import modal */}
+            {importResult.invalid && importResult.invalid.length > 0 && (
+              <div className="mt-4 p-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/70 dark:bg-red-950/30 text-left space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-red-800 dark:text-red-300">
+                  <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                  <span>Invalid Rows Skipped ({importResult.invalid.length})</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  The following rows failed validation and were not imported:
+                </p>
+                <div className="max-h-40 overflow-y-auto space-y-1.5 p-2 bg-white dark:bg-slate-900 rounded-lg border border-red-200 dark:border-red-900">
+                  {importResult.invalid.map((item, idx) => (
+                    <div key={idx} className="text-xs flex items-start gap-2">
+                      <span className="font-mono font-bold text-red-600 dark:text-red-400 shrink-0">
+                        Row {item.row}:
+                      </span>
+                      <span className="text-slate-700 dark:text-slate-300">
+                        {item.errors.join(", ")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="pt-4">
               <button
