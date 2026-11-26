@@ -3,12 +3,13 @@
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Shield, Laptop, UserCheck, AlertCircle, Loader2, KeyRound, Mail, Sparkles } from "lucide-react";
+import { Shield, Laptop, UserCheck, AlertCircle, CheckCircle2, Loader2, KeyRound, Mail, Sparkles } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const message = searchParams.get("message");
 
   const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const [email, setEmail] = useState(isDemoMode ? "admin@company.com" : "");
@@ -140,6 +141,13 @@ function LoginForm() {
         {/* Sign In Form */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
           <form onSubmit={handleSubmit} className="space-y-5">
+            {message && (
+              <div className="flex items-center gap-2 p-3 text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{message}</span>
+              </div>
+            )}
+
             {error && (
               <div className="flex items-center gap-2 p-3 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg">
                 <AlertCircle className="h-4 w-4 shrink-0" />

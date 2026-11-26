@@ -7,6 +7,17 @@ export default withAuth(
     const pathname = req.nextUrl.pathname;
     const role = token?.role;
 
+    // (2) Enforce password change: redirect every request except /account/password, /api/auth/* and /_next/* to /account/password
+    if (token?.mustChangePassword) {
+      if (
+        !pathname.startsWith("/account/password") &&
+        !pathname.startsWith("/api/auth") &&
+        !pathname.startsWith("/_next")
+      ) {
+        return NextResponse.redirect(new URL("/account/password", req.url));
+      }
+    }
+
     // Admin-only routes
     if (
       (pathname.startsWith("/admin") || pathname.startsWith("/departments")) &&
@@ -62,6 +73,7 @@ export default withAuth(
 
 export const config = {
   matcher: [
+    "/",
     "/dashboard/:path*",
     "/assets/:path*",
     "/licenses/:path*",

@@ -8,6 +8,7 @@ declare module "next-auth" {
       id: string;
       role: UserRole;
       departmentId?: string | null;
+      mustChangePassword?: boolean;
     } & DefaultSession["user"];
   }
 
@@ -15,6 +16,7 @@ declare module "next-auth" {
     id: string;
     role: UserRole;
     departmentId?: string | null;
+    mustChangePassword?: boolean;
   }
 }
 
@@ -23,6 +25,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: UserRole;
     departmentId?: string | null;
+    mustChangePassword?: boolean;
     checkedAt?: number;
   }
 }

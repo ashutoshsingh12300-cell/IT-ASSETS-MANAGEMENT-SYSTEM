@@ -45,6 +45,10 @@ function clearFailedLogins(email: string) {
   loginAttempts.delete(email);
 }
 
+export function clearLoginAttempts(email: string) {
+  loginAttempts.delete(email.trim().toLowerCase());
+}
+
 export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
@@ -101,6 +105,7 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           departmentId: user.departmentId,
+          mustChangePassword: user.mustChangePassword,
         };
       },
     }),
@@ -111,6 +116,7 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = user.role as UserRole;
         token.departmentId = user.departmentId;
+        token.mustChangePassword = user.mustChangePassword ?? false;
         token.checkedAt = Date.now();
         return token;
       }
@@ -120,14 +126,14 @@ export const authOptions: NextAuthOptions = {
         return {} as any;
       }
 
-      // Re-check isActive and role from the database at most every 60 seconds
+      // Re-check isActive, role, and mustChangePassword from the database at most every 60 seconds
       const now = Date.now();
       const lastChecked = token.checkedAt || 0;
       if (now - lastChecked >= 60 * 1000) {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id },
-            select: { id: true, role: true, isActive: true, departmentId: true },
+            select: { id: true, role: true, isActive: true, departmentId: true, mustChangePassword: true },
           });
 
           // If the user is inactive or deleted, clear the token so the next request redirects to /login
@@ -135,9 +141,10 @@ export const authOptions: NextAuthOptions = {
             return {} as any;
           }
 
-          // If the role changed, update it
+          // If the role or mustChangePassword changed, update it
           token.role = dbUser.role;
           token.departmentId = dbUser.departmentId;
+          token.mustChangePassword = dbUser.mustChangePassword;
           token.checkedAt = now;
         } catch (error) {
           console.error("Error refreshing user in jwt callback:", error);
@@ -154,6 +161,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id;
         session.user.role = token.role as UserRole;
         session.user.departmentId = token.departmentId;
+        session.user.mustChangePassword = token.mustChangePassword ?? false;
       }
       return session;
     },

@@ -10,6 +10,11 @@ export type AuthUser = {
   name?: string | null;
   email?: string | null;
   departmentId?: string | null;
+  mustChangePassword?: boolean;
+};
+
+export type AuthOptions = {
+  allowPasswordChange?: boolean;
 };
 
 export type AuthSuccess = {
@@ -29,8 +34,9 @@ export type AuthResult = AuthSuccess | AuthError;
 /**
  * Loads the current session user from the database on every call.
  * Returns an error result (not throw) if the user is missing or inactive.
+ * If mustChangePassword is true, returns an error unless allowPasswordChange is enabled.
  */
-export async function getSessionUser(): Promise<AuthResult> {
+export async function getSessionUser(options?: AuthOptions): Promise<AuthResult> {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
@@ -46,6 +52,7 @@ export async function getSessionUser(): Promise<AuthResult> {
         name: true,
         email: true,
         departmentId: true,
+        mustChangePassword: true,
       },
     });
 
@@ -57,6 +64,13 @@ export async function getSessionUser(): Promise<AuthResult> {
       return {
         success: false,
         error: "Account is deactivated. Please contact your IT administrator.",
+      };
+    }
+
+    if (dbUser.mustChangePassword && !options?.allowPasswordChange) {
+      return {
+        success: false,
+        error: "You must change your temporary password first",
       };
     }
 
@@ -77,8 +91,11 @@ export async function getSessionUser(): Promise<AuthResult> {
  * is within the allowed roles array.
  * Returns an error result (not throw) if the user is missing, inactive, or lacks the role.
  */
-export async function requireRole(roles: UserRole[]): Promise<AuthResult> {
-  const auth = await getSessionUser();
+export async function requireRole(
+  roles: UserRole[],
+  options?: AuthOptions
+): Promise<AuthResult> {
+  const auth = await getSessionUser(options);
   if (!auth.success) {
     return auth;
   }

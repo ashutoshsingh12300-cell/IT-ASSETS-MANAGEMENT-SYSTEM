@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { UserRole } from "@prisma/client";
-import { createUser, updateUser, reactivateUser } from "@/actions/users";
+import { createUser, updateUser, reactivateUser, resetUserPassword } from "@/actions/users";
 import { createUserSchema, updateUserSchema } from "@/lib/validations/user";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -15,6 +15,7 @@ import {
   UserPlus,
   Edit2,
   RotateCcw,
+  KeyRound,
 } from "lucide-react";
 
 interface DepartmentOption {
@@ -669,6 +670,207 @@ export function ReactivateUserModal({
           </button>
         </div>
       </div>
+    </Modal>
+  );
+}
+
+// ============================================================================
+// 4. RESET USER PASSWORD MODAL
+// ============================================================================
+interface ResetPasswordModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+  onResetSuccess?: () => void;
+}
+
+export function ResetPasswordModal({
+  isOpen,
+  onClose,
+  user,
+  onResetSuccess,
+}: ResetPasswordModalProps) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resetInfo, setResetInfo] = useState<{
+    name: string;
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  if (!user) return null;
+
+  const handleClose = () => {
+    setError(null);
+    setResetInfo(null);
+    setCopied(false);
+    onClose();
+  };
+
+  const handleConfirmReset = async () => {
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res = await resetUserPassword(user.id);
+      if (!res.success || !res.data) {
+        setError(res.error || "Failed to reset password.");
+        toast({
+          title: "Password Reset Failed",
+          description: res.error || "Failed to reset password.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Password Reset Successful",
+        description: `New temporary credentials generated for ${user.name}.`,
+        variant: "success",
+      });
+
+      setResetInfo({
+        name: res.data.name,
+        email: res.data.email,
+        temporaryPassword: res.data.temporaryPassword,
+      });
+
+      if (onResetSuccess) {
+        onResetSuccess();
+      }
+    } catch (err: any) {
+      setError(err?.message || "An unexpected error occurred.");
+      toast({
+        title: "Error",
+        description: err?.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!resetInfo?.temporaryPassword) return;
+    navigator.clipboard.writeText(resetInfo.temporaryPassword);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={resetInfo ? "Temporary Password Generated" : `Reset Password: ${user.name}`}
+    >
+      {resetInfo ? (
+        <div className="space-y-4 pt-1">
+          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-3">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-sm">Password Reset Complete for {resetInfo.name}</p>
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
+                The user can now sign in using this one-time temporary password. Any previous failed attempt lockouts have been cleared.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              Temporary Password (Shown Once)
+            </label>
+            <div className="flex items-center justify-between gap-3 bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-mono text-base font-bold text-slate-900 dark:text-white select-all">
+                {resetInfo.temporaryPassword}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5 transition-colors shadow-sm"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copy Password</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium pt-1">
+              * The user will be required to change this password immediately upon their next login before accessing any other page.
+            </p>
+          </div>
+
+          <div className="pt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-colors"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4 pt-1">
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs space-y-2 text-amber-900 dark:text-amber-200">
+            <p className="font-semibold text-sm flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>Administrative Password Reset</span>
+            </p>
+            <p className="leading-relaxed">
+              Are you sure you want to reset the password for{" "}
+              <span className="font-bold">{user.name}</span> (
+              <span className="font-mono text-[11px]">{user.email}</span>)?
+            </p>
+            <ul className="list-disc list-inside space-y-1 text-[11px] text-amber-800 dark:text-amber-300 pt-1">
+              <li>Their current password will be immediately invalidated.</li>
+              <li>A one-time temporary password will be generated for you to provide to the user.</li>
+              <li>The user will be required to choose a new password upon logging in.</li>
+              <li>Any active login attempt rate limits for this user will be cleared.</li>
+            </ul>
+          </div>
+
+          <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={loading}
+              className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReset}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>Confirm &amp; Reset Password</span>
+            </button>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }

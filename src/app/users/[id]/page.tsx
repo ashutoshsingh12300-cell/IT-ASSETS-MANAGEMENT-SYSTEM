@@ -151,6 +151,7 @@ export default async function UserDetailPage({ params }: UserDetailPageProps) {
           recentAuditLogs={serializedLogs}
           isAdmin={role === "ADMIN"}
           departments={departments}
+          currentUserId={session.user.id}
         />
       </main>
     </div>

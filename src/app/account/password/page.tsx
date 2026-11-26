@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { KeyRound, ShieldCheck, AlertCircle, CheckCircle2, Loader2, Lock } from "lucide-react";
-import { changePassword, changePasswordSchema } from "@/actions/account";
+import { changePassword } from "@/actions/account";
+import { changePasswordSchema } from "@/lib/validations/account";
 import { useToast } from "@/components/ui/toast";
+import { signOut, useSession } from "next-auth/react";
+import { Navbar } from "@/components/layout/navbar";
 
 export default function AccountPasswordPage() {
+  const { data: session } = useSession();
   const { toast } = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -14,6 +18,8 @@ export default function AccountPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const mustChange = session?.user?.mustChangePassword;
 
   const hasMinLength = newPassword.length >= 8;
   const hasUpperCase = /[A-Z]/.test(newPassword);
@@ -62,15 +68,14 @@ export default function AccountPasswordPage() {
           variant: "destructive",
         });
       } else {
-        setSuccess(res.message || "Your password has been changed successfully.");
         toast({
           title: "Password Changed",
-          description: "Your corporate account password has been updated.",
+          description: "Password changed. Please sign in again.",
           variant: "success",
         });
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
+        await signOut({
+          callbackUrl: "/login?message=Password changed. Please sign in again.",
+        });
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred.");
@@ -85,8 +90,10 @@ export default function AccountPasswordPage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      <div className="space-y-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <Navbar />
+      <main className="max-w-2xl mx-auto py-10 px-4 sm:px-6 lg:px-8">
+        <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center gap-3 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div className="h-12 w-12 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -101,6 +108,21 @@ export default function AccountPasswordPage() {
             </p>
           </div>
         </div>
+
+        {/* Mandatory Password Change Banner */}
+        {mustChange && (
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 shadow-xs">
+            <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div>
+              <p className="font-semibold text-sm">
+                You must set a new password to continue
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                Your account was issued a temporary password. Please establish your personal permanent password to access the platform.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Password Form Card */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -252,6 +274,7 @@ export default function AccountPasswordPage() {
           </form>
         </div>
       </div>
+      </main>
     </div>
   );
 }

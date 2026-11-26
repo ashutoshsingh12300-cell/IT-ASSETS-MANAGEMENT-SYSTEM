@@ -1,32 +1,15 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { AuditAction } from "@prisma/client";
 import { getSessionUser } from "@/lib/authz";
-
-export const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z
-      .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-      .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-      .regex(/[0-9]/, "Password must contain at least one number"),
-    confirmPassword: z.string().min(1, "Please confirm your new password"),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "New passwords do not match",
-    path: ["confirmPassword"],
-  });
-
-export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+import { changePasswordSchema, ChangePasswordValues } from "@/lib/validations/account";
 
 export async function changePassword(data: ChangePasswordValues) {
   try {
-    const auth = await getSessionUser();
+    const auth = await getSessionUser({ allowPasswordChange: true });
     if (!auth.success) {
       return { success: false, error: auth.error };
     }

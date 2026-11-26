@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AssetStatus, AuditAction, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
+import { clearLoginAttempts } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import {
   createUserSchema,
@@ -467,6 +468,89 @@ export async function deactivateAndOffboardEmployee(
     return {
       success: false,
       error: error.message || "Failed to offboard employee.",
+    };
+  }
+}
+
+/**
+ * Resets a user's password (Admin only).
+ * Generates a secure temporary password, sets mustChangePassword = true,
+ * clears failed login attempts, and records an AuditLog without storing the password.
+ */
+export async function resetUserPassword(userId: string) {
+  try {
+    const auth = await requireRole([UserRole.ADMIN]);
+    if (!auth.success) {
+      return { success: false, error: auth.error };
+    }
+    const actor = auth.user;
+
+    if (actor.id === userId) {
+      return {
+        success: false,
+        error: "Administrators cannot reset their own password via administrative reset. Please use the Account Security settings.",
+      };
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, role: true, isActive: true },
+    });
+
+    if (!targetUser) {
+      return { success: false, error: "User account not found." };
+    }
+
+    const tempPassword = generateSecureTempPassword();
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          mustChangePassword: true,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          action: AuditAction.UPDATE,
+          entityType: "User",
+          entityId: userId,
+          details: {
+            event: "ADMIN_PASSWORD_RESET",
+            targetUserId: userId,
+            targetEmail: targetUser.email,
+            targetName: targetUser.name,
+            targetRole: targetUser.role,
+            mustChangePassword: true,
+            timestamp: new Date().toISOString(),
+          },
+        },
+      });
+    });
+
+    // Clear failed login counter for this email
+    clearLoginAttempts(targetUser.email);
+
+    revalidatePath("/users");
+    revalidatePath(`/users/${userId}`);
+
+    return {
+      success: true,
+      data: {
+        userId: targetUser.id,
+        name: targetUser.name,
+        email: targetUser.email,
+        temporaryPassword: tempPassword,
+      },
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.message || "Failed to reset user password.",
     };
   }
 }
