@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/layout/navbar";
+import { PageContainer } from "@/components/layout/page-container";
 import { AuditTable, SerializedAuditLogRow } from "@/components/audit/audit-table";
 import { UserRole, AuditAction, Prisma } from "@prisma/client";
 import { formatAuditSummary } from "@/lib/audit-format";
@@ -360,8 +361,9 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Header */}
+      <main className="py-8">
+        <PageContainer className="space-y-6">
+          {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center shadow-sm">
@@ -404,6 +406,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
             search: searchParam,
           }}
         />
+        </PageContainer>
       </main>
     </div>
   );

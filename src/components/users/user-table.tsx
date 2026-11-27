@@ -208,17 +208,151 @@ export function UserTable({
       </div>
 
       {/* Users Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left text-sm min-w-[750px]">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden w-full">
+        {/* Mobile Stacked Cards View (below 768px / < md) */}
+        <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {filteredUsers.length === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                  <Users className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  No team members found
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No employees match your active search and status filters. Try clearing your filters.
+                </p>
+              </div>
+            </div>
+          ) : (
+            filteredUsers.map((u) => (
+              <div key={u.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-8 w-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0">
+                      {u.name
+                        .split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={`/users/${u.id}`}
+                          className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate text-sm"
+                          title={u.name}
+                        >
+                          {u.name}
+                        </Link>
+                        {u.isActive === false && (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-400 border border-red-200 dark:border-red-800 whitespace-nowrap shrink-0">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={u.email}>
+                        {u.email}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <Badge variant="outline">{formatEnumLabel(u.role)}</Badge>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-1">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                    {u.department ? u.department.name : "Unassigned"}
+                  </span>
+                  <span className="text-slate-500">{u.jobTitle || "Staff"}</span>
+                </div>
+
+                {/* Custody badges */}
+                <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                  {u.assignedAssetsCount > 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      <Laptop className="h-3 w-3" />
+                      {u.assignedAssetsCount} device(s)
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">0 devices</span>
+                  )}
+
+                  {u.licenseSeatsCount > 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                      <KeyRound className="h-3 w-3" />
+                      {u.licenseSeatsCount} seat(s)
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">0 seats</span>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+                  <Link
+                    href={`/users/${u.id}`}
+                    className="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                  >
+                    <span>Manage</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+
+                  {isAdmin && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setEditTargetUser(u)}
+                        title="Edit User"
+                        className="px-2 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                      >
+                        <Edit2 className="h-3 w-3" />
+                        <span>Edit</span>
+                      </button>
+
+                      {u.isActive === false ? (
+                        <button
+                          type="button"
+                          onClick={() => setReactivateTargetUser(u)}
+                          title="Reactivate Account"
+                          className="px-2 py-1 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>Reactivate</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setOffboardTargetUser(u)}
+                          title="Deactivate Account"
+                          className="px-2 py-1 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors flex items-center gap-1"
+                        >
+                          <UserX className="h-3.5 w-3.5" />
+                          <span>Deactivate</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table View (768px and above / >= md) */}
+        <div className="hidden md:block w-full overflow-x-auto lg:overflow-x-visible">
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-6 py-3.5 font-semibold">Employee</th>
-                <th className="px-6 py-3.5 font-semibold">Department &amp; Title</th>
-                <th className="px-6 py-3.5 font-semibold min-w-[110px]">System Role</th>
-                <th className="px-6 py-3.5 font-semibold">Hardware Held</th>
-                <th className="px-6 py-3.5 font-semibold">SaaS Seats Held</th>
-                <th className="px-6 py-3.5 font-semibold text-right">Actions</th>
+                <th className="w-[26%] lg:w-[26%] px-3 py-2.5 font-semibold">Employee</th>
+                <th className="w-[18%] lg:w-[18%] px-3 py-2.5 font-semibold">Department &amp; Title</th>
+                <th className="w-[14%] lg:w-[14%] px-3 py-2.5 font-semibold min-w-[110px]">System Role</th>
+                <th className="w-[12%] lg:w-[12%] px-3 py-2.5 font-semibold">Hardware Held</th>
+                <th className="w-[12%] lg:w-[12%] px-3 py-2.5 font-semibold">SaaS Seats Held</th>
+                <th className="w-[18%] lg:w-[18%] px-3 py-2.5 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -249,9 +383,9 @@ export function UserTable({
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       {/* Name & Email */}
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0">
+                      <td className="w-[26%] lg:w-[26%] px-3 py-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0">
                             {u.name
                               .split(" ")
                               .map((n) => n[0])
@@ -259,11 +393,11 @@ export function UserTable({
                               .slice(0, 2)
                               .toUpperCase()}
                           </div>
-                          <div className="min-w-0 max-w-[200px]">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <Link
                                 href={`/users/${u.id}`}
-                                className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate"
+                                className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate text-sm"
                                 title={u.name}
                               >
                                 {u.name}
@@ -282,27 +416,27 @@ export function UserTable({
                       </td>
 
                       {/* Department & Title */}
-                      <td className="px-6 py-4">
-                        <div className="text-slate-800 dark:text-slate-200 font-medium">
+                      <td className="w-[18%] lg:w-[18%] px-3 py-2.5 min-w-0">
+                        <div className="text-slate-800 dark:text-slate-200 font-medium truncate text-sm" title={u.department ? u.department.name : "Unassigned"}>
                           {u.department ? u.department.name : "Unassigned"}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={u.jobTitle || "Staff"}>
                           {u.jobTitle || "Staff"}
                         </div>
                       </td>
 
                       {/* Role */}
-                      <td className="px-6 py-4 min-w-[110px]">
+                      <td className="w-[14%] lg:w-[14%] px-3 py-2.5 min-w-[110px] whitespace-nowrap">
                         <Badge variant="outline">
                           {formatEnumLabel(u.role)}
                         </Badge>
                       </td>
 
                       {/* Hardware Count */}
-                      <td className="px-6 py-4">
+                      <td className="w-[12%] lg:w-[12%] px-3 py-2.5">
                         {u.assignedAssetsCount > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                            <Laptop className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                            <Laptop className="h-3 w-3" />
                             {u.assignedAssetsCount} device(s)
                           </span>
                         ) : (
@@ -313,10 +447,10 @@ export function UserTable({
                       </td>
 
                       {/* SaaS Count */}
-                      <td className="px-6 py-4">
+                      <td className="w-[12%] lg:w-[12%] px-3 py-2.5">
                         {u.licenseSeatsCount > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                            <KeyRound className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 leading-5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            <KeyRound className="h-3 w-3" />
                             {u.licenseSeatsCount} seat(s)
                           </span>
                         ) : (
@@ -327,11 +461,12 @@ export function UserTable({
                       </td>
 
                       {/* Actions */}
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="w-[18%] lg:w-[18%] px-3 py-2.5 text-right">
+                        <div className="flex items-center justify-end gap-1 shrink-0">
                           <Link
                             href={`/users/${u.id}`}
-                            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                            className="p-1 sm:px-2 sm:py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors inline-flex items-center gap-1"
+                            title="Manage Profile"
                           >
                             <span>Manage</span>
                             <ArrowRight className="h-3 w-3" />
@@ -343,10 +478,10 @@ export function UserTable({
                                 type="button"
                                 onClick={() => setEditTargetUser(u)}
                                 title="Edit Role, Department or Title"
-                                className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                                className="p-1 sm:px-2 sm:py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors inline-flex items-center gap-1"
                               >
                                 <Edit2 className="h-3 w-3" />
-                                <span>Edit</span>
+                                <span className="hidden sm:inline">Edit</span>
                               </button>
 
                               {u.isActive === false ? (
@@ -354,20 +489,20 @@ export function UserTable({
                                   type="button"
                                   onClick={() => setReactivateTargetUser(u)}
                                   title="Reactivate Account"
-                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1"
+                                  className="p-1 sm:px-2 sm:py-1 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-colors inline-flex items-center gap-1"
                                 >
                                   <RotateCcw className="h-3 w-3" />
-                                  <span>Reactivate</span>
+                                  <span className="hidden sm:inline">Reactivate</span>
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => setOffboardTargetUser(u)}
                                   title="Deactivate and Reclaim All Assets"
-                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors flex items-center gap-1"
+                                  className="p-1 sm:px-2 sm:py-1 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors inline-flex items-center gap-1"
                                 >
                                   <UserX className="h-3.5 w-3.5" />
-                                  <span>Deactivate</span>
+                                  <span className="hidden sm:inline">Deactivate</span>
                                 </button>
                               )}
                             </>

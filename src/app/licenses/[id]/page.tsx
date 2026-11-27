@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/layout/navbar";
+import { PageContainer } from "@/components/layout/page-container";
 import { LicenseDetail } from "@/components/licenses/license-detail";
 import { SeatStatus } from "@prisma/client";
 import { formatAuditSummary } from "@/lib/audit-format";
@@ -116,14 +117,16 @@ export default async function LicenseDetailPage({ params }: LicenseDetailPagePro
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <LicenseDetail
-          license={license}
-          availableUsers={mappedAvailableUsers}
-          vendors={vendors}
-          departments={departments}
-          recentAuditLogs={recentAuditLogs}
-        />
+      <main className="py-8">
+        <PageContainer>
+          <LicenseDetail
+            license={license}
+            availableUsers={mappedAvailableUsers}
+            vendors={vendors}
+            departments={departments}
+            recentAuditLogs={recentAuditLogs}
+          />
+        </PageContainer>
       </main>
     </div>
   );

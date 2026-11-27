@@ -190,17 +190,137 @@ export function LicenseTable({
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left text-sm min-w-[800px]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden w-full">
+        {/* Mobile Stacked Cards View (below 768px / < md) */}
+        <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {filteredLicenses.length === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                  <Layers className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  No SaaS subscriptions found
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No subscriptions match your search filters. Try clearing your filters or add a new SaaS subscription.
+                </p>
+              </div>
+            </div>
+          ) : (
+            filteredLicenses.map((lic) => {
+              const usedSeats = lic._count?.seats ?? lic.seats?.length ?? 0;
+              const totalSeats = lic.totalSeats;
+              const pct = Math.min(100, Math.round((usedSeats / totalSeats) * 100));
+              const monthlyCost = calculateMonthlyCost(Number(lic.costPerCycle), lic.billingCycle);
+              const daysUntil = getDaysUntilRenewal(lic.renewalDate);
+
+              return (
+                <div key={lic.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <Link
+                        href={`/licenses/${lic.id}`}
+                        className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-1.5 text-sm"
+                        title={lic.name}
+                      >
+                        <span>{lic.name}</span>
+                        <ExternalLink className="h-3 w-3 opacity-50" />
+                      </Link>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                        <span>{lic.vendor?.name || "Independent"}</span>
+                        <span>•</span>
+                        <span>{lic.category || "General"}</span>
+                      </div>
+                    </div>
+                    <div>
+                      {lic.status === "CANCELLED" ? (
+                        <span className="text-slate-400 text-xs font-medium">—</span>
+                      ) : lic.status === "EXPIRED" || daysUntil < 0 ? (
+                        <Badge variant="destructive" className="font-bold">Overdue</Badge>
+                      ) : daysUntil <= 30 ? (
+                        <Badge variant="warning" className="font-bold">Due Soon</Badge>
+                      ) : (
+                        <Badge variant="success" className="font-bold">OK</Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Seat Occupancy */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                        {usedSeats} / {totalSeats} seats
+                      </span>
+                      <span className={`font-mono text-xs font-bold ${pct >= 90 ? "text-red-600" : pct >= 75 ? "text-amber-600" : "text-emerald-600"}`}>
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className={`h-1.5 rounded-full ${pct >= 90 ? "bg-red-500" : pct >= 75 ? "bg-amber-500" : "bg-blue-600"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Costs & Actions */}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/60 text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        {format(monthlyCost)}
+                      </span>
+                      <span className="text-slate-400 text-[11px]"> / mo</span>
+                      <span className="text-slate-400 text-[10px] ml-1">({formatEnumLabel(lic.billingCycle)})</span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Link
+                        href={`/licenses/${lic.id}`}
+                        title="Manage Seats & Details"
+                        className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
+                      >
+                        <Users className="h-4 w-4" />
+                      </Link>
+                      <button
+                        title="Edit License"
+                        onClick={() => {
+                          setLicenseToEdit(lic);
+                          setIsFormModalOpen(true);
+                        }}
+                        className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        title="Delete License"
+                        onClick={() => {
+                          setLicenseToDelete(lic);
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-md transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table View (768px and above / >= md) */}
+        <div className="hidden md:block w-full overflow-x-auto lg:overflow-x-visible">
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
-                <th className="px-5 py-3">SaaS Subscription</th>
-                <th className="px-5 py-3">Seat Occupancy</th>
-                <th className="px-5 py-3">Monthly Equivalent</th>
-                <th className="px-5 py-3">Billed Cycle</th>
-                <th className="px-5 py-3 min-w-[110px]">Renewal</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+                <th className="w-[28%] lg:w-[26%] px-3 py-2.5">SaaS Subscription</th>
+                <th className="w-[26%] lg:w-[22%] px-3 py-2.5">Seat Occupancy</th>
+                <th className="w-[16%] lg:w-[14%] px-3 py-2.5">Monthly Equivalent</th>
+                <th className="hidden lg:table-cell lg:w-[14%] px-3 py-2.5">Billed Cycle</th>
+                <th className="w-[18%] lg:w-[14%] px-3 py-2.5 min-w-[110px]">Renewal</th>
+                <th className="w-[12%] lg:w-[10%] px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -251,30 +371,31 @@ export function LicenseTable({
                       className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       {/* Name & Vendor */}
-                      <td className="px-5 py-4">
+                      <td className="w-[28%] lg:w-[26%] px-3 py-2.5 min-w-0">
                         <Link
                           href={`/licenses/${lic.id}`}
-                          className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+                          className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 truncate text-sm"
+                          title={lic.name}
                         >
-                          <span>{lic.name}</span>
-                          <ExternalLink className="h-3 w-3 opacity-50" />
+                          <span className="truncate">{lic.name}</span>
+                          <ExternalLink className="h-3 w-3 opacity-50 shrink-0" />
                         </Link>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                          <span>{lic.vendor?.name || "Independent"}</span>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate" title={`${lic.vendor?.name || "Independent"} • ${lic.category || "General"}`}>
+                          <span className="truncate">{lic.vendor?.name || "Independent"}</span>
                           <span>•</span>
-                          <span>{lic.category || "General"}</span>
+                          <span className="truncate">{lic.category || "General"}</span>
                         </div>
                       </td>
 
                       {/* Progress Bar: Used Seats / Total Seats */}
-                      <td className="px-5 py-4 min-w-[200px]">
-                        <div className="space-y-1.5">
+                      <td className="w-[26%] lg:w-[22%] px-3 py-2.5">
+                        <div className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={`${usedSeats} / ${totalSeats} seats`}>
                               {usedSeats} / {totalSeats} seats
                             </span>
                             <span
-                              className={`font-mono text-[11px] font-bold ${
+                              className={`font-mono text-[11px] font-bold shrink-0 ${
                                 pct >= 90
                                   ? "text-red-600"
                                   : pct >= 75
@@ -287,9 +408,9 @@ export function LicenseTable({
                           </div>
 
                           {/* Progress Bar Track */}
-                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
                             <div
-                              className={`h-2 rounded-full transition-all ${
+                              className={`h-1.5 rounded-full transition-all ${
                                 pct >= 90
                                   ? "bg-red-500"
                                   : pct >= 75
@@ -300,63 +421,65 @@ export function LicenseTable({
                             />
                           </div>
 
-                          <div className="text-[10px] text-slate-400">
-                            {totalSeats - usedSeats} unassigned seat(s) available
+                          <div className="text-[10px] text-slate-400 truncate" title={`${totalSeats - usedSeats} unassigned available`}>
+                            {totalSeats - usedSeats} unassigned
                           </div>
                         </div>
                       </td>
 
                       {/* Monthly-Equivalent Cost */}
-                      <td className="px-5 py-4">
-                        <div className="font-mono text-sm font-bold text-slate-900 dark:text-white">
+                      <td className="w-[16%] lg:w-[14%] px-3 py-2.5">
+                        <div className="font-mono text-xs font-bold text-slate-900 dark:text-white truncate" title={`${format(monthlyCost)} / mo`}>
                           {format(monthlyCost)}
-                          <span className="text-[11px] text-slate-400 font-normal"> / mo</span>
+                          <span className="text-[10px] text-slate-400 font-normal"> / mo</span>
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[10px] text-slate-400 truncate">
                           Amortized spend
                         </div>
                       </td>
 
-                      {/* Billed Cycle */}
-                      <td className="px-5 py-4">
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {/* Billed Cycle (hidden on tablet) */}
+                      <td className="hidden lg:table-cell lg:w-[14%] px-3 py-2.5">
+                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate" title={format(Number(lic.costPerCycle))}>
                           {format(Number(lic.costPerCycle))}
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono">
+                        <div className="text-[11px] text-slate-400 font-mono truncate" title={formatEnumLabel(lic.billingCycle)}>
                           {formatEnumLabel(lic.billingCycle)}
                         </div>
                       </td>
 
-                      {/* Computed Renewal Badge (Overdue, Due soon, OK computed dynamically from renewalDate; CANCELLED excluded) */}
-                      <td className="px-5 py-4 min-w-[110px]">
-                        <div className="space-y-1">
-                          {lic.status === "CANCELLED" ? (
-                            <span className="text-slate-400 text-xs font-medium">—</span>
-                          ) : lic.status === "EXPIRED" || daysUntil < 0 ? (
-                            <Badge variant="destructive" className="font-bold">
-                              Overdue
-                            </Badge>
-                          ) : daysUntil <= 30 ? (
-                            <Badge variant="warning" className="font-bold">
-                              Due Soon
-                            </Badge>
-                          ) : (
-                            <Badge variant="success" className="font-bold">
-                              OK
-                            </Badge>
-                          )}
+                      {/* Computed Renewal Badge */}
+                      <td className="w-[18%] lg:w-[14%] px-3 py-2.5 min-w-[110px]">
+                        <div className="space-y-0.5">
+                          <div>
+                            {lic.status === "CANCELLED" ? (
+                              <span className="text-slate-400 text-xs font-medium">—</span>
+                            ) : lic.status === "EXPIRED" || daysUntil < 0 ? (
+                              <Badge variant="destructive" className="font-bold">
+                                Overdue
+                              </Badge>
+                            ) : daysUntil <= 30 ? (
+                              <Badge variant="warning" className="font-bold">
+                                Due Soon
+                              </Badge>
+                            ) : (
+                              <Badge variant="success" className="font-bold">
+                                OK
+                              </Badge>
+                            )}
+                          </div>
                           {lic.status !== "CANCELLED" && (
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                              <Calendar className="h-3 w-3 opacity-60" />
-                              <span>{new Date(lic.renewalDate).toLocaleDateString()}</span>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate" title={new Date(lic.renewalDate).toLocaleDateString()}>
+                              <Calendar className="h-3 w-3 opacity-60 shrink-0" />
+                              <span className="truncate">{new Date(lic.renewalDate).toLocaleDateString()}</span>
                               {lic.status !== "EXPIRED" && daysUntil >= 0 && daysUntil <= 30 && (
-                                <span className="text-amber-600 dark:text-amber-400 font-semibold font-mono">
+                                <span className="text-amber-600 dark:text-amber-400 font-semibold font-mono shrink-0">
                                   ({daysUntil}d)
                                 </span>
                               )}
                               {(lic.status === "EXPIRED" || daysUntil < 0) && (
-                                <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono">
-                                  ({Math.abs(daysUntil)}d ago)
+                                <span className="text-rose-600 dark:text-rose-400 font-semibold font-mono shrink-0">
+                                  ({Math.abs(daysUntil)}d)
                                 </span>
                               )}
                             </div>
@@ -365,12 +488,12 @@ export function LicenseTable({
                       </td>
 
                       {/* Actions */}
-                      <td className="px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <td className="w-[12%] lg:w-[10%] px-3 py-2.5 text-right">
+                        <div className="flex items-center justify-end gap-1 shrink-0">
                           <Link
                             href={`/licenses/${lic.id}`}
                             title="Manage Seats & Details"
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
+                            className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
                           >
                             <Users className="h-4 w-4" />
                           </Link>
@@ -381,7 +504,7 @@ export function LicenseTable({
                               setLicenseToEdit(lic);
                               setIsFormModalOpen(true);
                             }}
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
@@ -392,7 +515,7 @@ export function LicenseTable({
                               setLicenseToDelete(lic);
                               setIsDeleteModalOpen(true);
                             }}
-                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-md transition-colors"
+                            className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-md transition-colors"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

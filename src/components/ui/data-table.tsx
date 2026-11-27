@@ -165,47 +165,72 @@ export function DataTable<TData, TValue>({
       {/* Main Table / Card Container */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden w-full">
         {/* Mobile Stacked Card View (below 768px / < md) */}
-        {renderCard && (
-          <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <div key={row.id} className="p-3 sm:p-4">
-                  {renderCard(row)}
-                </div>
-              ))
-            ) : (
-              <div className="px-4 py-12 text-center">
-                <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
-                  <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                    <SearchX className="h-5 w-5" />
+        <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {table.getRowModel().rows?.length ? (
+            table.getRowModel().rows.map((row) => (
+              <div key={row.id} className="p-3 sm:p-4">
+                {renderCard ? (
+                  renderCard(row)
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {row.getVisibleCells().map((cell) => {
+                      const header = cell.column.columnDef.header;
+                      const headerText =
+                        typeof header === "string"
+                          ? header
+                          : typeof header === "function"
+                          ? cell.column.id
+                          : cell.column.id;
+                      return (
+                        <div
+                          key={cell.id}
+                          className="flex items-start justify-between gap-2 py-0.5 border-b border-slate-50 dark:border-slate-800/50 last:border-0"
+                        >
+                          <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] shrink-0">
+                            {headerText}:
+                          </span>
+                          <div className="text-right min-w-0 flex-1 truncate">
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                    No matching records found
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No entries match your search query or active filters. Try adjusting your parameters or clear filters.
-                  </p>
-                  {(globalFilter || columnFilters.length > 0) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGlobalFilter("");
-                        setColumnFilters([]);
-                      }}
-                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Clear all filters</span>
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
+            ))
+          ) : (
+            <div className="px-4 py-12 text-center">
+              <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
+                <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                  <SearchX className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  No matching records found
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No entries match your search query or active filters. Try adjusting your parameters or clear filters.
+                </p>
+                {(globalFilter || columnFilters.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGlobalFilter("");
+                      setColumnFilters([]);
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Clear all filters</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Desktop & Tablet Table View (768px and above / >= md) */}
-        <div className={`${renderCard ? "hidden md:block" : ""} w-full overflow-x-auto lg:overflow-x-visible`}>
+        <div className="hidden md:block w-full overflow-x-auto lg:overflow-x-visible">
           <table className="w-full table-fixed text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 font-semibold uppercase tracking-wider">
               {table.getHeaderGroups().map((headerGroup) => (

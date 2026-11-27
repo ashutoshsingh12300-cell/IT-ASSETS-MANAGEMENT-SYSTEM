@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/layout/navbar";
+import { PageContainer } from "@/components/layout/page-container";
 import { UserTable } from "@/components/users/user-table";
 import { Users } from "lucide-react";
 import { SeatStatus } from "@prisma/client";
@@ -79,8 +80,9 @@ export default async function UsersDirectoryPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Header */}
+      <main className="py-8">
+        <PageContainer className="space-y-6">
+          {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <div className="flex items-center gap-2">
@@ -101,6 +103,7 @@ export default async function UsersDirectoryPage() {
           departments={departments}
           isAdmin={role === "ADMIN"}
         />
+        </PageContainer>
       </main>
     </div>
   );

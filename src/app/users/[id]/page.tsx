@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/layout/navbar";
+import { PageContainer } from "@/components/layout/page-container";
 import { UserDetailView } from "@/components/users/user-detail-view";
 import { SeatStatus } from "@prisma/client";
 
@@ -143,16 +144,18 @@ export default async function UserDetailPage({ params }: UserDetailPageProps) {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <UserDetailView
-          user={serializedUser}
-          assignedAssets={serializedAssets}
-          licenseSeats={serializedSeats}
-          recentAuditLogs={serializedLogs}
-          isAdmin={role === "ADMIN"}
-          departments={departments}
-          currentUserId={session.user.id}
-        />
+      <main className="py-8">
+        <PageContainer>
+          <UserDetailView
+            user={serializedUser}
+            assignedAssets={serializedAssets}
+            licenseSeats={serializedSeats}
+            recentAuditLogs={serializedLogs}
+            isAdmin={role === "ADMIN"}
+            departments={departments}
+            currentUserId={session.user.id}
+          />
+        </PageContainer>
       </main>
     </div>
   );

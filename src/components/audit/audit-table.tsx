@@ -357,17 +357,85 @@ export function AuditTable({
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[900px]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden w-full">
+        {/* Mobile Stacked Cards View (below 768px / < md) */}
+        <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {logs.length === 0 ? (
+            <div className="px-4 py-12 text-center text-slate-400">
+              <ShieldAlert className="h-10 w-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                No audit log records found
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                {hasActiveFilters
+                  ? "No activity logs match the selected filter criteria."
+                  : "The audit trail is currently empty."}
+              </p>
+            </div>
+          ) : (
+            logs.map((log) => {
+              const actionStyle =
+                ACTION_COLORS[log.action] || "bg-slate-100 dark:bg-slate-800 text-slate-700 border-slate-200";
+
+              return (
+                <div key={log.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
+                      <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+                      <span>{new Date(log.createdAt).toLocaleString()}</span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${actionStyle}`}
+                    >
+                      {formatEnumLabel(log.action)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Actor</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate block" title={log.actor?.name || "System"}>
+                        {log.actor?.name || "System"}
+                      </span>
+                    </div>
+
+                    <div className="text-right min-w-0">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Target ({formatEnumLabel(log.entityType)})</span>
+                      {log.target.exists && log.target.url ? (
+                        <Link
+                          href={log.target.url}
+                          className="font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 truncate"
+                        >
+                          <span className="truncate">{log.target.label}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </Link>
+                      ) : (
+                        <span className="text-slate-500 truncate block">{log.target.label}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-slate-800 dark:text-slate-200 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Summary</span>
+                    <p className="leading-relaxed">{log.summary}</p>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table View (768px and above / >= md) */}
+        <div className="hidden md:block w-full overflow-x-auto lg:overflow-x-visible">
+          <table className="w-full table-fixed text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="px-5 py-3.5 whitespace-nowrap">Time</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Actor</th>
-                <th className="px-5 py-3.5 whitespace-nowrap min-w-[110px]">Action</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Entity Type</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Target Entity</th>
-                <th className="px-5 py-3.5 min-w-[320px]">Readable Summary</th>
+                <th className="w-[16%] lg:w-[14%] px-3 py-2.5 whitespace-nowrap">Time</th>
+                <th className="w-[18%] lg:w-[15%] px-3 py-2.5 whitespace-nowrap">Actor</th>
+                <th className="w-[13%] lg:w-[11%] px-3 py-2.5 whitespace-nowrap min-w-[110px]">Action</th>
+                <th className="hidden lg:table-cell lg:w-[12%] px-3 py-2.5 whitespace-nowrap">Entity Type</th>
+                <th className="w-[19%] lg:w-[16%] px-3 py-2.5 whitespace-nowrap">Target Entity</th>
+                <th className="w-[34%] lg:w-[32%] px-3 py-2.5">Readable Summary</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -396,17 +464,17 @@ export function AuditTable({
                       className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       {/* Time */}
-                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-500">
-                        <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                          <Clock className="h-3 w-3 text-slate-400" />
-                          <span>{new Date(log.createdAt).toLocaleString()}</span>
+                      <td className="w-[16%] lg:w-[14%] px-3 py-2.5 text-slate-500">
+                        <div className="flex items-center gap-1 font-mono text-[11px] truncate" title={new Date(log.createdAt).toLocaleString()}>
+                          <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{new Date(log.createdAt).toLocaleString()}</span>
                         </div>
                       </td>
 
                       {/* Actor */}
-                      <td className="px-5 py-3.5 whitespace-nowrap max-w-[200px]">
+                      <td className="w-[18%] lg:w-[15%] px-3 py-2.5 min-w-0">
                         {log.actor ? (
-                          <div>
+                          <div className="min-w-0">
                             <div className="font-semibold text-slate-900 dark:text-white truncate" title={log.actor.name || undefined}>
                               {log.actor.name}
                             </div>
@@ -420,36 +488,37 @@ export function AuditTable({
                       </td>
 
                       {/* Action */}
-                      <td className="px-5 py-3.5 whitespace-nowrap min-w-[110px]">
+                      <td className="w-[13%] lg:w-[11%] px-3 py-2.5 min-w-[110px] whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold leading-5 border uppercase tracking-wider ${actionStyle}`}
+                          className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold leading-5 border uppercase tracking-wider ${actionStyle}`}
                         >
                           {formatEnumLabel(log.action)}
                         </span>
                       </td>
 
-                      {/* Entity Type */}
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {/* Entity Type (hidden on tablet) */}
+                      <td className="hidden lg:table-cell lg:w-[12%] px-3 py-2.5 truncate">
+                        <span className="font-medium text-slate-700 dark:text-slate-300 truncate block" title={formatEnumLabel(log.entityType)}>
                           {formatEnumLabel(log.entityType)}
                         </span>
                       </td>
 
                       {/* Target Entity Link */}
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="w-[19%] lg:w-[16%] px-3 py-2.5 min-w-0">
                         {log.target.exists && log.target.url ? (
                           <Link
                             href={log.target.url}
-                            className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline inline-flex items-center gap-1"
+                            className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline inline-flex items-center gap-1 truncate max-w-full"
+                            title={log.target.label}
                           >
-                            <span>{log.target.label}</span>
-                            <ExternalLink className="h-3 w-3" />
+                            <span className="truncate">{log.target.label}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
                           </Link>
                         ) : (
-                          <div className="inline-flex items-center gap-1.5 text-slate-400">
-                            <span>{log.target.label}</span>
+                          <div className="inline-flex items-center gap-1 text-slate-400 truncate max-w-full" title={log.target.label}>
+                            <span className="truncate">{log.target.label}</span>
                             {log.target.badge && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700 shrink-0">
                                 {log.target.badge}
                               </span>
                             )}
@@ -458,8 +527,10 @@ export function AuditTable({
                       </td>
 
                       {/* Readable Summary */}
-                      <td className="px-5 py-3.5 text-slate-800 dark:text-slate-200 leading-relaxed font-normal">
-                        {log.summary}
+                      <td className="w-[34%] lg:w-[32%] px-3 py-2.5 text-slate-800 dark:text-slate-200 leading-relaxed font-normal min-w-0">
+                        <div className="truncate" title={log.summary}>
+                          {log.summary}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -470,14 +541,14 @@ export function AuditTable({
         </div>
 
         {/* Server-Side Pagination Bar */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div>
+        <div className="px-3 sm:px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="whitespace-nowrap">
             Showing <span className="font-semibold text-slate-900 dark:text-white">{startIdx}</span> to{" "}
             <span className="font-semibold text-slate-900 dark:text-white">{endIdx}</span> of{" "}
             <span className="font-semibold text-slate-900 dark:text-white">{totalCount}</span> log entries
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => applyFilters({ page: currentPage - 1 })}
