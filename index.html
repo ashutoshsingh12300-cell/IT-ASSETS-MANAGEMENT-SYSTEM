@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IT Asset &amp; License Hub — Enterprise Presentation</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Main 16:9 Presentation Deck Container -->
+  <div class="deck-container" id="presentation-deck">
+
+    <!-- Top Glow Progress Bar -->
+    <div class="progress-bar">
+      <div class="progress-bar-fill" id="progress-bar-fill"></div>
+    </div>
+
+    <!-- Slides Viewport Container -->
+    <main class="slides-viewport" id="slides-viewport">
+
+      <!-- SLIDE 1: Welcome / Hero -->
+      <section class="slide slide-welcome active" data-slide="1" id="slide-1">
+        <canvas id="hero-3d-canvas"></canvas>
+
+        <div class="hero-content">
+          <div class="hero-badge-wrap hero-stagger">
+            <span class="hero-pill" id="hero-welcome-label">WELCOME</span>
+          </div>
+
+          <h1 class="hero-title hero-stagger" id="hero-title">IT Asset &amp; License Hub</h1>
+          <h2 class="hero-subtitle hero-stagger" id="hero-subtitle">IT Asset &amp; SaaS License Management System</h2>
+          <p class="hero-tagline hero-stagger" id="hero-tagline">One platform to track every laptop, every license and every repair.</p>
+
+          <div class="hero-meta-strip hero-stagger">
+            <div class="meta-item">
+              <span class="meta-label">INSTITUTION</span>
+              <span class="meta-value" id="hero-college">Shri Ramswaroop Memorial University</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">PROGRAM</span>
+              <span class="meta-value" id="hero-course">B.Tech CSE(DS+AI)</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">TEAM HEAD</span>
+              <span class="meta-value" id="hero-lead">Ashutosh Singh</span>
+            </div>
+          </div>
+
+          <div class="hero-start-hint hero-stagger" id="hero-start-hint" onclick="window.SlideEngine.nextSlide()">
+            <span id="hero-start-hint-text">Press &rarr; to begin</span>
+            <span class="hint-arrow">&rarr;</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: Meet the Team -->
+      <section class="slide slide-team" data-slide="2" id="slide-2">
+        <header class="section-header">
+          <div class="section-badge">CORE CONTRIBUTORS</div>
+          <h2 class="section-title">Meet the Team</h2>
+          <p class="section-subtitle">Project Leadership, Full-Stack Architecture, Data Engineering &amp; Coordination</p>
+        </header>
+
+        <div class="team-deck-stage">
+          <div class="team-arc-container" id="team-arc-container">
+            <!-- Dynamically populated from window.CONTENT.team with 3D curved arc & tilt -->
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: The Problem -->
+      <section class="slide slide-problem" data-slide="3" id="slide-3">
+        <!-- Drifting background of inline SVG icons (spreadsheet-cells, email, warning) -->
+        <div class="problem-drifting-bg" aria-hidden="true">
+          <svg class="drift-icon icon-sheet-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="3" y1="15" x2="21" y2="15"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+            <line x1="15" y1="3" x2="15" y2="21"/>
+          </svg>
+          <svg class="drift-icon icon-mail-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+          </svg>
+          <svg class="drift-icon icon-warn-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <svg class="drift-icon icon-sheet-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+          </svg>
+          <svg class="drift-icon icon-mail-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+          </svg>
+          <svg class="drift-icon icon-warn-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </div>
+
+        <header class="section-header">
+          <div class="section-badge" id="slide3-badge">THE PROBLEM</div>
+          <h2 class="section-title" id="slide3-title">Where IT teams lose time and money</h2>
+          <p class="section-subtitle" id="slide3-subtitle">Critical operational bottlenecks across decentralized device fleets and unmanaged software</p>
+        </header>
+
+        <div class="problem-cards-grid" id="problem-cards-grid">
+          <!-- Dynamically populated with 6 floating 3D glowing cards -->
+        </div>
+      </section>
+
+      <!-- SLIDE 4: Before vs After -->
+      <section class="slide slide-comparison" data-slide="4" id="slide-4">
+        <header class="section-header">
+          <div class="section-badge" id="slide4-badge">OPERATIONAL PARADIGM SHIFT</div>
+          <h2 class="section-title" id="slide4-title">Before vs After</h2>
+          <p class="section-subtitle" id="slide4-subtitle">Replacing error-prone manual spreadsheets with unified automated governance</p>
+        </header>
+
+        <div class="comparison-stage" id="comparison-stage">
+          <!-- Left Panel: Today -->
+          <div class="comparison-panel panel-before" id="panel-before">
+            <div class="panel-header">
+              <span class="panel-badge badge-before">LEGACY APPROACH</span>
+              <h3 class="panel-title">Today</h3>
+              <span class="panel-status status-danger">Chaotic &amp; Vulnerable</span>
+            </div>
+            <ul class="comparison-list" id="list-before">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+
+          <!-- Central Door Divider that animates open -->
+          <div class="door-divider-wrapper" id="door-divider-wrapper">
+            <div class="door-leaf door-left" id="door-left"></div>
+            <div class="door-center-badge">
+              <span class="vs-label">VS</span>
+            </div>
+            <div class="door-leaf door-right" id="door-right"></div>
+          </div>
+
+          <!-- Right Panel: With IT Asset & License Hub -->
+          <div class="comparison-panel panel-after" id="panel-after">
+            <div class="panel-header">
+              <span class="panel-badge badge-after">UNIFIED PLATFORM</span>
+              <h3 class="panel-title">With IT Asset &amp; License Hub</h3>
+              <span class="panel-status status-success">Automated &amp; Authoritative</span>
+            </div>
+            <ul class="comparison-list" id="list-after">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: Our Solution -->
+      <section class="slide slide-solution" data-slide="5" id="slide-5">
+        <header class="section-header">
+          <div class="section-badge" id="slide5-badge">SYSTEM ARCHITECTURE</div>
+          <h2 class="section-title" id="slide5-title">Our Solution</h2>
+          <p class="section-subtitle" id="slide5-subtitle">A centralized enterprise operations engine connecting six core operational pillars</p>
+        </header>
+
+        <div class="solution-orbit-stage" id="solution-orbit-stage">
+          <!-- SVG Connecting lines between hub and nodes -->
+          <svg class="orbit-lines-canvas" id="orbit-lines-svg" viewBox="0 0 1000 500" preserveAspectRatio="none">
+            <!-- Dynamically populated connection lines -->
+          </svg>
+
+          <!-- Central Glowing Hub -->
+          <div class="solution-center-hub" id="solution-center-hub">
+            <div class="hub-pulse-ring"></div>
+            <div class="hub-core-shield">
+              <div class="hub-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                  <path d="M2 17l10 5 10-5"/>
+                  <path d="M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <h3 class="hub-title" id="hub-title">IT Asset &amp; License Hub</h3>
+              <span class="hub-tag" id="hub-tag">Core Engine</span>
+            </div>
+          </div>
+
+          <!-- 6 Orbiting Module Nodes -->
+          <div class="orbit-nodes-container" id="orbit-nodes-container">
+            <!-- Dynamically populated with 6 modules -->
+          </div>
+        </div>
+
+        <!-- One-sentence summary under the hub -->
+        <div class="solution-summary-banner" id="solution-summary-banner">
+          <div class="summary-pill">
+            <span class="summary-dot"></span>
+            <span id="solution-summary-text">One platform to track every laptop, every license and every repair with transactional integrity.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: Features -->
+      <section class="slide slide-features" data-slide="6" id="slide-6">
+        <header class="section-header">
+          <div class="section-badge" id="slide6-badge">SYSTEM CAPABILITIES</div>
+          <h2 class="section-title" id="slide6-title">Core Platform Features</h2>
+          <p class="section-subtitle" id="slide6-subtitle">10 enterprise features built for zero-drift physical and digital asset governance</p>
+        </header>
+
+        <div class="features-flip-stage">
+          <div class="features-flip-grid" id="features-flip-grid">
+            <!-- Dynamically populated 10 3D flip cards from window.CONTENT.slide6 -->
+          </div>
+        </div>
+
+        <div class="features-footer-hint">
+          <span class="hint-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          </span>
+          <span id="slide6-hint">Hover or click any card to flip and view 2–3 technical details</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: How It Works -->
+      <section class="slide slide-how" data-slide="7" id="slide-7">
+        <header class="section-header">
+          <div class="section-badge" id="slide7-badge">OPERATIONAL LIFECYCLES</div>
+          <h2 class="section-title" id="slide7-title">How It Works</h2>
+          <p class="section-subtitle" id="slide7-subtitle">Automated state flows from procurement to disposal and instant atomic offboarding</p>
+        </header>
+
+        <div class="flows-dual-container">
+          <!-- Flow 1: Hardware Lifecycle -->
+          <div class="flow-track-block" id="flow-hardware">
+            <div class="flow-track-header">
+              <span class="flow-chip chip-hardware">HARDWARE ASSET FLOW</span>
+              <span class="flow-track-desc">Sequential physical lifecycle states</span>
+            </div>
+            <div class="flow-nodes-row" id="flow-hardware-nodes">
+              <!-- Dynamically populated 5 nodes with connecting animated beams -->
+            </div>
+          </div>
+
+          <!-- Flow 2: SaaS License Lifecycle -->
+          <div class="flow-track-block" id="flow-license">
+            <div class="flow-track-header">
+              <span class="flow-chip chip-license">SAAS LICENSE FLOW</span>
+              <span class="flow-track-desc">Subscription provisioning &amp; renewal cycle</span>
+            </div>
+            <div class="flow-nodes-row" id="flow-license-nodes">
+              <!-- Dynamically populated 5 nodes with connecting animated beams -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-Click Offboarding Mini-Animation Stage -->
+        <div class="offboarding-stage" id="offboarding-stage">
+          <div class="offboarding-header">
+            <div class="offboarding-title-wrap">
+              <span class="offboarding-badge">ATOMIC TRANSACTION</span>
+              <h3 class="offboarding-title">1-Click Offboarding Workflow</h3>
+            </div>
+            <p class="offboarding-desc">Returns all physical devices and revokes all software licenses in a single ACID transaction</p>
+            <button class="offboard-replay-btn" id="btn-replay-offboard" title="Replay Offboarding Animation">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+              <span>Replay Animation</span>
+            </button>
+          </div>
+
+          <div class="offboarding-arena">
+            <!-- Left: Employee Source Chip -->
+            <div class="employee-chip-box" id="employee-source-box">
+              <div class="emp-avatar">SC</div>
+              <div class="emp-info">
+                <span class="emp-name">Sarah Connor</span>
+                <span class="emp-role">Senior Staff Engineer · Cloud Infra</span>
+              </div>
+              <div class="emp-status-badge" id="emp-status-badge">Active Employee</div>
+            </div>
+
+            <!-- Center: Splitting flight paths for 1 Laptop + 3 Licenses -->
+            <div class="flight-corridor" id="flight-corridor">
+              <div class="flying-asset asset-laptop" id="flying-laptop">
+                <span class="asset-icon">💻</span>
+                <span class="asset-label">MacBook Pro 16"</span>
+                <code class="asset-tag">HW-8492</code>
+              </div>
+              <div class="flying-asset asset-lic lic-1" id="flying-lic-1">
+                <span class="asset-icon">🔑</span>
+                <span class="asset-label">GitHub Enterprise</span>
+                <code class="asset-tag">Seat #14</code>
+              </div>
+              <div class="flying-asset asset-lic lic-2" id="flying-lic-2">
+                <span class="asset-icon">🎨</span>
+                <span class="asset-label">Figma Org</span>
+                <code class="asset-tag">Seat #08</code>
+              </div>
+              <div class="flying-asset asset-lic lic-3" id="flying-lic-3">
+                <span class="asset-icon">💬</span>
+                <span class="asset-label">Slack Business+</span>
+                <code class="asset-tag">Seat #22</code>
+              </div>
+            </div>
+
+            <!-- Right: Returned / Reclaimed Repository Box -->
+            <div class="returned-depot-box" id="returned-depot-box">
+              <div class="depot-header">
+                <span class="depot-icon">📥</span>
+                <span class="depot-title">Returned to Inventory</span>
+              </div>
+              <div class="depot-status" id="depot-status">Hardware &rarr; In Storage &middot; Seats &rarr; Available Pool</div>
+              <div class="depot-counter" id="depot-counter">0 / 4 Reclaimed</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: Architecture & Tech Stack -->
+      <section class="slide slide-architecture" data-slide="8" id="slide-8">
+        <header class="section-header">
+          <div class="section-badge" id="slide8-badge">FULL-STACK INFRASTRUCTURE</div>
+          <h2 class="section-title" id="slide8-title">Architecture &amp; Tech Stack</h2>
+          <p class="section-subtitle" id="slide8-subtitle">Modern Next.js App Router stack decomposed across 4 decoupled execution tiers</p>
+        </header>
+
+        <div class="arch-stage">
+          <div class="arch-exploded-stack" id="arch-exploded-stack">
+            <!-- Layer 1: Browser -->
+            <div class="arch-layer layer-browser" data-layer="1">
+              <div class="layer-depth-edge"></div>
+              <div class="layer-content">
+                <div class="layer-badge-row">
+                  <span class="layer-tier-pill tier-client">CLIENT TIER</span>
+                  <span class="layer-num">01 / 04</span>
+                </div>
+                <h3 class="layer-title">Browser UI &amp; Interactive Views</h3>
+                <div class="layer-tech-line">Next.js 14 App Router &middot; Tailwind CSS &middot; Recharts &middot; TanStack Table &middot; qrcode.react</div>
+                <p class="layer-desc">Responsive glassmorphic UI, live utilization charts, client QR scanners, and sortable filtered tables.</p>
+              </div>
+            </div>
+
+            <!-- Layer 2: Server -->
+            <div class="arch-layer layer-server" data-layer="2">
+              <div class="layer-depth-edge"></div>
+              <div class="layer-content">
+                <div class="layer-badge-row">
+                  <span class="layer-tier-pill tier-server">APPLICATION TIER</span>
+                  <span class="layer-num">02 / 04</span>
+                </div>
+                <h3 class="layer-title">Next.js Server Actions &amp; Security</h3>
+                <div class="layer-tech-line">Server Actions &middot; NextAuth.js &middot; Zod Schema Validation &middot; RBAC Gates</div>
+                <p class="layer-desc">Zero-overhead server mutations, role-based session enforcement (Admin, IT Manager, Employee), and runtime validation.</p>
+              </div>
+            </div>
+
+            <!-- Layer 3: Data -->
+            <div class="arch-layer layer-data" data-layer="3">
+              <div class="layer-depth-edge"></div>
+              <div class="layer-content">
+                <div class="layer-badge-row">
+                  <span class="layer-tier-pill tier-data">DATA ACCESS TIER</span>
+                  <span class="layer-num">03 / 04</span>
+                </div>
+                <h3 class="layer-title">Prisma ORM &amp; Transaction Engine</h3>
+                <div class="layer-tech-line">Prisma ORM &middot; Serializable Transaction Engine &middot; Type-Safe Client</div>
+                <p class="layer-desc">Strict ACID concurrency control protecting seat allocations from over-subscription, atomic multi-table mutations, and relational safety.</p>
+              </div>
+            </div>
+
+            <!-- Layer 4: Database -->
+            <div class="arch-layer layer-db" data-layer="4">
+              <div class="layer-depth-edge"></div>
+              <div class="layer-content">
+                <div class="layer-badge-row">
+                  <span class="layer-tier-pill tier-db">PERSISTENCE TIER</span>
+                  <span class="layer-num">04 / 04</span>
+                </div>
+                <h3 class="layer-title">PostgreSQL on Supabase</h3>
+                <div class="layer-tech-line">PostgreSQL Relational DB &middot; Hosted Cloud Supabase &middot; Automated Backups</div>
+                <p class="layer-desc">Normalized schema across 8 tables, foreign key constraints, connection pooling, and append-only audit trail integrity.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row of Tech Chips Beneath -->
+        <div class="tech-chips-row" id="tech-chips-row">
+          <!-- Dynamically populated from window.CONTENT.slide8.techChips -->
+        </div>
+      </section>
+
+      <!-- SLIDE 9: Database Design -->
+      <section class="slide slide-database" data-slide="9" id="slide-9">
+        <header class="section-header">
+          <div class="section-badge" id="slide9-badge">ENTITY RELATIONSHIP DIAGRAM</div>
+          <h2 class="section-title" id="slide9-title">Database Design &amp; Relations</h2>
+          <p class="section-subtitle" id="slide9-subtitle">Relational data model enforcing strict referential integrity across 8 core tables</p>
+        </header>
+
+        <!-- Legend for Relationship Types -->
+        <div class="erd-legend" id="erd-legend">
+          <div class="legend-item item-1tomany">
+            <span class="legend-line line-1tomany"></span>
+            <span class="legend-label">1 : N (One-to-Many)</span>
+          </div>
+          <div class="legend-item item-manytomany">
+            <span class="legend-line line-manytomany"></span>
+            <span class="legend-label">M : N (Many-to-Many via Junction Seat Table)</span>
+          </div>
+          <div class="legend-hint">Hover table to inspect key fields &amp; relations</div>
+        </div>
+
+        <div class="erd-stage" id="erd-stage">
+          <!-- SVG Relationship Connecting Lines -->
+          <svg class="erd-svg-canvas" id="erd-svg-canvas" viewBox="0 0 1000 480" preserveAspectRatio="none">
+            <!-- Dynamically populated relationship lines with markers & badges -->
+          </svg>
+
+          <!-- 8 3D Table Tiles Container -->
+          <div class="erd-tables-grid" id="erd-tables-grid">
+            <!-- Dynamically populated 8 tables from window.CONTENT.slide9.tables -->
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: Product Tour -->
+      <section class="slide slide-tour" data-slide="10" id="slide-10">
+        <header class="section-header">
+          <div class="section-badge" id="slide10-badge">LIVE APPLICATION TOUR</div>
+          <h2 class="section-title" id="slide10-title">Product Tour</h2>
+          <p class="section-subtitle" id="slide10-subtitle">Interactive 3D browser walkthrough across 22 real application interfaces and operational flows</p>
+        </header>
+
+        <div class="tour-stage">
+          <!-- Left: 3D Browser Window Frame with Fake Address Bar -->
+          <div class="tour-main-column">
+            <div class="browser-window-frame" id="tour-browser-frame">
+              <!-- Browser Header / Fake Address Bar -->
+              <div class="browser-address-bar">
+                <div class="browser-dots">
+                  <span class="b-dot dot-red"></span>
+                  <span class="b-dot dot-yellow"></span>
+                  <span class="b-dot dot-green"></span>
+                </div>
+                <div class="browser-nav-icons">
+                  <button class="b-nav-btn" id="tour-prev-btn" title="Previous Screen (Up Arrow)">&larr;</button>
+                  <button class="b-nav-btn" id="tour-next-btn" title="Next Screen (Down Arrow)">&rarr;</button>
+                  <button class="b-nav-btn" id="tour-reload-btn" title="Reload">&#8635;</button>
+                </div>
+                <div class="browser-url-bar">
+                  <span class="ssl-lock">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <span class="browser-url-text" id="tour-url-text">http://localhost:3000/dashboard</span>
+                </div>
+                <div class="browser-actions">
+                  <a href="http://localhost:3000/login" target="_blank" rel="noopener noreferrer" class="btn-open-live-app" id="btn-open-live-app" title="Open the live app in a new tab">
+                    <span>Open live app</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  </a>
+                </div>
+              </div>
+
+              <!-- Viewport containing Screenshot Image with Ken Burns Zoom & 3D Flip -->
+              <div class="browser-viewport" id="tour-viewport">
+                <div class="browser-viewport-inner" id="tour-viewport-inner">
+                  <img class="tour-screen-img" id="tour-screen-img" src="assets/screens/01-login.png" alt="Screen preview" />
+                  <div class="tour-img-fallback" id="tour-img-fallback" style="display: none;">
+                    <div class="fallback-icon">🖼️</div>
+                    <div class="fallback-title">Screenshot File Missing</div>
+                    <code class="fallback-filename" id="fallback-filename">01-login.png</code>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Numbered step caption and auto-play controls under frame -->
+            <div class="tour-caption-bar">
+              <div class="tour-caption-text">
+                <span class="tour-step-badge" id="tour-step-badge">Step 1 of 22</span>
+                <span class="tour-step-title" id="tour-step-title">Authentication Portal</span>
+                <span class="tour-caption-sep">&mdash;</span>
+                <span class="tour-step-desc" id="tour-step-desc">Role-based login with email, secure password hashing, and session protection.</span>
+              </div>
+              <div class="tour-autoplay-controls">
+                <button class="btn-tour-autoplay" id="btn-tour-autoplay" title="Toggle Auto-Play (5s per screen)">
+                  <span class="autoplay-icon" id="autoplay-icon">&#9658;</span>
+                  <span class="autoplay-label" id="autoplay-label">Auto-Play</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Vertical Thumbnail Strip -->
+          <div class="tour-thumbnail-column">
+            <div class="tour-thumbs-header">
+              <span class="thumbs-title">SCREENSHOTS</span>
+              <span class="thumbs-count" id="thumbs-count">22 Screens</span>
+            </div>
+            <div class="tour-thumbs-strip" id="tour-thumbs-strip">
+              <!-- Dynamically populated 22 thumbnails with scroll/nav -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: Demo Video -->
+      <section class="slide slide-video" data-slide="11" id="slide-11">
+        <header class="section-header">
+          <div class="section-badge" id="slide11-badge">SYSTEM DEMONSTRATION</div>
+          <h2 class="section-title" id="slide11-title">Demo Video</h2>
+          <p class="section-subtitle" id="slide11-subtitle">Cinematic video walkthrough with custom player controls, interactive chapters, and offline fallback</p>
+        </header>
+
+        <div class="video-stage">
+          <!-- Main Player Box -->
+          <div class="video-player-container" id="video-player-container">
+            <div class="video-screen-frame">
+              <video class="custom-video-el" id="custom-video-el" preload="metadata" playsinline>
+                <source src="assets/demo.mp4" type="video/mp4" />
+                Your browser does not support HTML5 video playback.
+              </video>
+
+              <!-- Large Center Play Overlay Button -->
+              <div class="video-play-overlay" id="video-play-overlay">
+                <button class="btn-large-play" id="btn-large-play" aria-label="Play video">
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Fallback overlay if video is missing -->
+              <div class="video-missing-fallback" id="video-missing-fallback" style="display: none;">
+                <div class="fallback-missing-icon">🎬</div>
+                <h3 class="fallback-missing-title" id="fallback-missing-title">Add assets/demo.mp4</h3>
+                <p class="fallback-missing-text">Place demo.mp4 in the /assets directory to enable direct video playback.</p>
+                <button class="btn-fallback-tour" id="btn-fallback-tour">
+                  <span>Switch to Screenshot Tour</span>
+                  <span class="fallback-arrow">&rarr;</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Control Bar -->
+            <div class="custom-video-controls" id="custom-video-controls">
+              <!-- Play / Pause -->
+              <button class="vid-btn btn-play-pause" id="btn-vid-play" title="Play/Pause (K / Space)">
+                <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+              </button>
+
+              <!-- Time display -->
+              <div class="vid-time" id="vid-time-display">0:00 / 0:00</div>
+
+              <!-- Seek Bar -->
+              <div class="vid-seek-bar-wrap" id="vid-seek-bar-wrap">
+                <div class="vid-seek-track" id="vid-seek-track">
+                  <div class="vid-seek-buffer" id="vid-seek-buffer"></div>
+                  <div class="vid-seek-fill" id="vid-seek-fill"></div>
+                  <div class="vid-seek-handle" id="vid-seek-handle"></div>
+                </div>
+              </div>
+
+              <!-- Volume / Mute -->
+              <button class="vid-btn btn-mute" id="btn-vid-mute" title="Mute/Unmute">
+                <svg class="icon-vol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                <svg class="icon-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+              </button>
+
+              <!-- Speed Selector Pills -->
+              <div class="vid-speed-group">
+                <button class="btn-speed active" data-speed="1">1x</button>
+                <button class="btn-speed" data-speed="1.25">1.25x</button>
+                <button class="btn-speed" data-speed="1.5">1.5x</button>
+              </div>
+
+              <!-- Fullscreen -->
+              <button class="vid-btn btn-fullscreen" id="btn-vid-fullscreen" title="Fullscreen (F)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Vertical Chapter List Beside Video -->
+          <div class="video-chapters-column">
+            <div class="chapters-header">
+              <span class="chapters-icon">📑</span>
+              <span class="chapters-title">CHAPTERS</span>
+            </div>
+            <div class="chapters-list" id="chapters-list">
+              <!-- Dynamically populated from window.CONTENT.slide11.chapters -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: Security & Role-Based Access -->
+      <section class="slide slide-security" data-slide="12" id="slide-12">
+        <header class="section-header">
+          <div class="section-badge" id="slide12-badge">SYSTEM HARDENING &amp; ACCESS CONTROL</div>
+          <h2 class="section-title" id="slide12-title">Security &amp; Role-Based Access</h2>
+          <p class="section-subtitle" id="slide12-subtitle">Defense-in-depth architecture with 6 security pillars and strict 3-tier authorization</p>
+        </header>
+
+        <div class="security-stage">
+          <!-- Left: 6 Lock-themed 3D Cards with Glow -->
+          <div class="security-cards-column">
+            <div class="security-cards-grid" id="security-cards-grid">
+              <!-- Dynamically populated from window.CONTENT.slide12.securityPoints -->
+            </div>
+          </div>
+
+          <!-- Right: Role Matrix as a 3D Tilted Table -->
+          <div class="role-matrix-column">
+            <div class="role-matrix-frame" id="role-matrix-frame">
+              <div class="role-matrix-header">
+                <div class="matrix-title-wrap">
+                  <span class="matrix-icon">🛡️</span>
+                  <span class="matrix-title">THREE-TIER AUTHORIZATION MATRIX</span>
+                </div>
+                <div class="matrix-badge">MIDDLEWARE + ACTIONS</div>
+              </div>
+              <div class="role-matrix-table-wrap">
+                <table class="role-matrix-table">
+                  <thead>
+                    <tr>
+                      <th class="th-area">Functional Area</th>
+                      <th class="th-admin"><span class="badge-role role-admin">Admin</span></th>
+                      <th class="th-manager"><span class="badge-role role-manager">IT Manager</span></th>
+                      <th class="th-employee"><span class="badge-role role-employee">Employee</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="role-matrix-tbody">
+                    <!-- Dynamically populated from window.CONTENT.slide12.roleMatrix.rows -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 13: Benefits, Limitations & Future Scope -->
+      <section class="slide slide-evaluation" data-slide="13" id="slide-13">
+        <header class="section-header">
+          <div class="section-badge" id="slide13-badge">PROJECT EVALUATION &amp; ROADMAP</div>
+          <h2 class="section-title" id="slide13-title">Benefits, Limitations &amp; Future Scope</h2>
+          <p class="section-subtitle" id="slide13-subtitle">Comprehensive evaluation of operational impact, current architectural boundaries, and roadmap</p>
+        </header>
+
+        <div class="evaluation-stage">
+          <div class="evaluation-columns-grid" id="evaluation-columns-grid">
+            <!-- Dynamically populated 3 rising columns: Achieved, Limitations, Future -->
+          </div>
+
+          <!-- Seed Data Note Banner -->
+          <div class="seed-data-banner" id="seed-data-banner">
+            <span class="seed-icon">📊</span>
+            <span class="seed-text" id="seed-data-text">All demonstration figures are generated from seeded sample data: 50 laptops, 10 SaaS tools, 5 departments, and 28 users.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 14: Thank You -->
+      <section class="slide slide-closing" data-slide="14" id="slide-14">
+        <!-- Reused Drift Particle Canvas for Slide 14 -->
+        <canvas class="closing-particle-canvas" id="closing-particle-canvas"></canvas>
+
+        <div class="closing-stage">
+          <div class="closing-badge" id="slide14-badge">CONCLUSION &amp; Q&amp;A</div>
+          
+          <!-- 3D Rotating Thank You Typography -->
+          <div class="closing-hero-wrap" id="closing-hero-wrap">
+            <h1 class="closing-thank-you" id="closing-thank-you">Thank You</h1>
+          </div>
+
+          <div class="closing-qa-wrap">
+            <h3 class="closing-qa-title" id="closing-qa-title">Questions?</h3>
+            <p class="closing-qa-desc" id="closing-qa-desc">We are ready to take your questions and discuss architecture or implementation details.</p>
+          </div>
+
+          <!-- Repeated 5 Team Members Row -->
+          <div class="closing-team-row" id="closing-team-row">
+            <!-- Dynamically populated from window.CONTENT.team -->
+          </div>
+
+          <div class="closing-tagline-wrap">
+            <span class="closing-tagline-pill" id="closing-tagline-pill">One platform to track every laptop, every license and every repair.</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Presenter Tool 1: Speaker Notes Drawer (Press N) -->
+    <aside class="speaker-notes-drawer" id="speaker-notes-drawer" aria-hidden="true" style="display: none;">
+      <div class="notes-header">
+        <div class="notes-header-left">
+          <span class="notes-icon">📝</span>
+          <span class="notes-heading">SPEAKER NOTES</span>
+          <span class="notes-slide-pill" id="notes-slide-indicator">Slide 1 of 14</span>
+        </div>
+        <div class="notes-header-right">
+          <span class="notes-hint-key">Press <kbd>N</kbd> to hide</span>
+          <button class="btn-close-notes" id="btn-close-notes" aria-label="Close speaker notes">&times;</button>
+        </div>
+      </div>
+      <div class="notes-body" id="notes-body-text">
+        <!-- Dynamically populated from CONTENT.speakerNotes -->
+      </div>
+    </aside>
+
+    <!-- Presenter Tool 2: Slide Overview Grid Modal (Press O) -->
+    <div class="deck-modal overview-modal" id="overview-modal" style="display: none;" role="dialog" aria-modal="true" aria-label="Slide overview grid">
+      <div class="modal-backdrop" id="overview-backdrop"></div>
+      <div class="modal-dialog overview-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span class="modal-icon">⊞</span>
+            <h3 class="modal-title">Slide Overview Grid</h3>
+            <span class="modal-count">14 Slides</span>
+          </div>
+          <div class="modal-actions">
+            <span class="modal-key-hint">Press <kbd>O</kbd> or <kbd>Esc</kbd> to close</span>
+            <button class="btn-modal-close" id="btn-close-overview" aria-label="Close overview">&times;</button>
+          </div>
+        </div>
+        <div class="overview-grid" id="overview-grid">
+          <!-- Dynamically generated 14 slide thumbnails -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Presenter Tool 3: Keyboard Shortcuts Help Modal (Press ?) -->
+    <div class="deck-modal shortcuts-modal" id="shortcuts-modal" style="display: none;" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <div class="modal-backdrop" id="shortcuts-backdrop"></div>
+      <div class="modal-dialog shortcuts-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span class="modal-icon">⌨️</span>
+            <h3 class="modal-title">Keyboard Shortcuts &amp; Presenter Tools</h3>
+          </div>
+          <div class="modal-actions">
+            <span class="modal-key-hint">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close</span>
+            <button class="btn-modal-close" id="btn-close-shortcuts" aria-label="Close shortcuts">&times;</button>
+          </div>
+        </div>
+        <div class="shortcuts-grid">
+          <div class="shortcut-group">
+            <h4 class="shortcut-group-title">Navigation</h4>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>→</kbd> / <kbd>↓</kbd> / <kbd>Space</kbd></span> <span>Next slide</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>←</kbd> / <kbd>↑</kbd></span> <span>Previous slide</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>1</kbd>–<kbd>9</kbd></span> <span>Jump to slide 1–9</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>Home</kbd> / <kbd>End</kbd></span> <span>First / Last slide</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>F</kbd></span> <span>Toggle Fullscreen</span></div>
+          </div>
+          <div class="shortcut-group">
+            <h4 class="shortcut-group-title">Presenter Tools</h4>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>N</kbd></span> <span>Toggle Speaker Notes</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>O</kbd></span> <span>Toggle Slide Overview Grid</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>T</kbd></span> <span>Toggle Presentation Timer</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>?</kbd></span> <span>Show Shortcuts Help</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>?print</kbd></span> <span>Print / PDF Export Mode</span></div>
+          </div>
+          <div class="shortcut-group">
+            <h4 class="shortcut-group-title">Slide Interactions</h4>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>K</kbd> / <kbd>Space</kbd></span> <span>Play/Pause demo video (Slide 11)</span></div>
+            <div class="shortcut-item"><span class="kbd-wrap"><kbd>↑</kbd> / <kbd>↓</kbd></span> <span>Prev/Next screen tour (Slide 10)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls & Indicators -->
+    <footer class="deck-nav-bar" role="contentinfo">
+      <div class="nav-left">
+        <div class="slide-counter" id="slide-counter">
+          <span class="current">1</span><span class="sep">/</span><span class="total">14</span>
+        </div>
+        <!-- Presenter Timer Widget (Press T) -->
+        <div class="timer-widget" id="presenter-timer-widget" title="Presentation Timer (Press T to toggle, click to pause/resume, double-click to reset)">
+          <span class="timer-icon">⏱</span>
+          <span class="timer-digits" id="timer-digits">00:00</span>
+        </div>
+        <!-- Shortcuts Help Button (?) -->
+        <button class="btn-shortcuts-hint" id="btn-shortcuts-hint" title="Keyboard Shortcuts (?)">
+          <kbd>?</kbd>
+        </button>
+      </div>
+
+      <div class="nav-center">
+        <nav class="dots-track" id="dots-track" aria-label="Slide navigation dots">
+          <!-- Dynamically populated 14 dots -->
+        </nav>
+      </div>
+
+      <div class="nav-right">
+        <button class="nav-btn" id="btn-prev" aria-label="Previous slide" title="Previous Slide (← / Space)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-next" aria-label="Next slide" title="Next Slide (→)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-motion-toggle" aria-label="Toggle animations" title="Toggle Animations / Reduced Motion">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polygon points="10 8 16 12 10 16 10 8"></polygon>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-fullscreen" aria-label="Toggle Fullscreen" title="Toggle Fullscreen (F)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Classic Offline UMD Scripts (No ES Modules, Double-clickable via file://) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/hero3d.js"></script>
+  <script src="js/engine.js"></script>
+
+</body>
+</html>

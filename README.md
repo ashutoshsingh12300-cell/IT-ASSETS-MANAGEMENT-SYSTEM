@@ -1,8 +1,57 @@
-# IT Asset & SaaS License Management System
+# IT Asset & License Hub (IT Asset & SaaS License Management System)
 
-An enterprise-grade IT Asset Management (ITAM) and SaaS Management Platform (SMP) built with **Next.js 14 (App Router)**, **TypeScript**, **Prisma ORM**, **PostgreSQL (Supabase)**, **NextAuth.js**, **Tailwind CSS**, and **shadcn/ui**.
+> **One platform to track every laptop, every license, and every repair.**
 
-Designed for enterprise IT teams to govern physical hardware lifecycles, optimize SaaS license seats, track maintenance repairs, manage vendors and departmental budgets, maintain an append-only audit trail in application code (no update or delete paths exist), and automate employee offboarding with atomic transactions.
+An enterprise-grade **IT Asset Management (ITAM)** and **SaaS Management Platform (SMP)** built with **Next.js 14 (App Router)**, **TypeScript**, **Prisma ORM**, **PostgreSQL (Supabase)**, **NextAuth.js**, **Tailwind CSS**, and **shadcn/ui** — bundled with a standalone, offline-ready **14-slide 3D Interactive Presentation Deck** ([index.html](index.html)).
+
+---
+
+## 📖 About & Detailed Explanation (How It Works, Problems Solved & Features)
+
+Modern IT and operations teams frequently lose valuable time, budget, and security control when hardware inventory, cloud software subscriptions, and device repairs are managed across disconnected spreadsheets and long email threads. Without a unified system, organizations face six recurring operational failures: nobody has an accurate real-time view of which employee holds which laptop or device; companies continue paying every month for unused SaaS seats assigned to inactive or former staff; costly hardware warranty deadlines and software subscription renewals are missed until service disruption or unexpected auto-renewal occurs; maintenance and repair requests get buried in unstructured emails with zero repair cost or service history; when an employee leaves the company, physical hardware often goes unrecovered while cloud application seats remain active; and there is no reliable audit record showing who modified sensitive inventory or user records.
+
+**IT Asset & License Hub** solves all of these challenges by consolidating physical hardware lifecycles, SaaS license governance, repair ticketing, department budgets, vendor management, and workforce offboarding into a single PostgreSQL database backed by strict TypeScript validation and role-based access control. When IT administrators or managers procure laptops, monitors, or peripherals, each item receives a serialized asset record and an instant scannable QR tag linking physical hardware directly to its digital custody history, warranty status (automatically flagging warranties expiring within 60 days), and maintenance log, with bulk CSV import validation supporting up to 500 hardware rows at a time. On the software side, recurring SaaS subscriptions are normalized into monthly USD equivalents alongside a zero-drift multi-currency display toggle (`USD` / `INR`), while seat assignments run inside `Serializable` database transactions so concurrent admins can never over-allocate beyond total purchased capacity, and inactive seats unused for 30+ days are surfaced automatically as wasted spend. Hardware repair tickets follow an enforced state machine (`SCHEDULED` → `IN_PROGRESS` → `COMPLETED` / `CANCELLED`) that allows employees to report issues on their own assigned devices and automatically moves equipment into and out of `IN_MAINTENANCE` without breaking custody tracking. Most critically, the platform replaces fragmented exit checklists with **1-Click Atomic Offboarding**: in a single ACID database transaction, the system reclaims all hardware assigned to a departing employee back to `IN_STORAGE`, permanently deletes all of their active SaaS license seats to free up paid capacity immediately, deactivates their user account, and writes an immutable entry to the application-level append-only audit trail. Access across all routes and server actions is enforced at two layers—both Next.js edge middleware and every individual server action—with bcrypt password hashing, automated login rate limiting (5 attempts per 15 minutes), mandatory first-login password rotation, and 60-second PostgreSQL session re-verification for three distinct roles: **Admin** (full control including users and departments), **IT Manager** (full asset, license, maintenance, vendor, and audit management with read-only user access), and **Employee** (self-service view of personal devices, active seats, and issue reporting).
+
+---
+
+## 🎓 Project & Team Information
+
+- **Project Title:** IT Asset & License Hub
+- **Institution:** Shri Ramswaroop Memorial University
+- **Program:** B.Tech CSE (DS+AI) — Department of Computer Science & Engineering (`2025 – 2026`)
+- **Seeded Demo Dataset:** 50 laptops, 10 SaaS tools, 5 departments, 28 users
+
+| Name | Role | Roll Number |
+| :--- | :--- | :--- |
+| **Ashutosh Singh** | Team Head | `202510101150121` |
+| **Subh Yadav** | Head Coordinator | `202510101150148` |
+| **Gauri Yadav** | Group Tracker | `2025510101150174` |
+| **Vinay Singh** | Data Collector | `202510101150132` |
+| **Nakul Chaudhary** | Coordinator | `202510101150140` |
+
+---
+
+## 🎞️ Interactive 3D Presentation Deck (`index.html`)
+
+This repository includes the full **14-slide static HTML/CSS/JS presentation website** built with **Three.js (r149 UMD)** and **GSAP (3.12)** stored locally under `vendor/`, so it runs completely offline without any build step or framework.
+
+### How to Open the Presentation
+1. **Direct Double-Click (Offline `file://`)**: Double-click [`index.html`](index.html) or [`Launch_Presentation.cmd`](Launch_Presentation.cmd) in Windows Explorer to open the presentation directly in Chrome, Edge, or any modern browser.
+2. **Via Local HTTP Server** (optional):
+   ```bash
+   npx serve .
+   ```
+   Then visit `http://localhost:3000` (or any chosen port).
+
+### Presentation Controls & Presenter Tools
+- **Slide Navigation:** `→` / `←`, `Space`, `PageUp` / `PageDown`, number keys `1`–`9`, `Home` / `End`, touch swipe, or bottom navigation dots
+- **Fullscreen:** Press `F`
+- **Speaker Notes Drawer:** Press `N` to open/close speaker notes for every slide (editable in `js/content.js`)
+- **Slide Overview Grid:** Press `O` to see all 14 slides and click any card to jump
+- **Presentation Timer:** Press `T` to toggle the live elapsed timer (`mm:ss`; click to pause/resume, double-click to reset)
+- **Shortcuts Help:** Press `?` to view all keyboard shortcuts
+- **Print / Save as PDF:** Open `index.html?print` or press `Ctrl + P` for landscape one-slide-per-page export
+- **Product Tour (Slide 10):** Interactive 3D browser frame walking through all 22 real screenshots from `assets/screens/` (`↑` / `↓` or Auto-Play), plus an **Open live app** button (`http://localhost:3000/login`)
 
 ---
 
@@ -150,6 +199,15 @@ Designed for enterprise IT teams to govern physical hardware lifecycles, optimiz
 ## 📁 Repository Structure
 
 ```
+├── index.html                   # 14-slide 3D interactive offline presentation deck
+├── Launch_Presentation.cmd      # Windows one-click launcher for index.html
+├── assets/screens/              # Product tour screenshots (01-login.png to 22-employee-dashboard.png)
+├── css/style.css                # Presentation styles, glassmorphism, 3D transforms & print layout
+├── js/
+│   ├── content.js               # Editable presentation text, tour captions & speaker notes
+│   ├── engine.js                # GSAP slide engine, presenter tools (N/O/T/?) & video/tour logic
+│   └── hero3d.js                # Three.js particle network & rotating icosahedron hero canvas
+├── vendor/                      # Offline UMD libraries (three.min.js, gsap.min.js, ScrollTrigger.min.js)
 ├── prisma/
 │   ├── schema.prisma            # 8 models: User, Department, Vendor, HardwareAsset,
 │   │                            # SaaSLicense, LicenseSeat, MaintenanceLog, AuditLog
