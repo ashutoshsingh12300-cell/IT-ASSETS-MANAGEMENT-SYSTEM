@@ -4,10 +4,6 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { UserRole } from "@prisma/client";
 
-if (!process.env.NEXTAUTH_SECRET) {
-  throw new Error("NEXTAUTH_SECRET environment variable is missing.");
-}
-
 // In-memory rate limiting: 5 failed attempts per email per 15 minutes
 type RateLimitRecord = {
   count: number;
@@ -65,6 +61,9 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        if (!process.env.NEXTAUTH_SECRET) {
+          throw new Error("NEXTAUTH_SECRET environment variable is missing.");
+        }
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Invalid email or password");
         }
