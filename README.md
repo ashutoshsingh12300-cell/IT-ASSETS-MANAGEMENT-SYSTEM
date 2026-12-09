@@ -23,34 +23,10 @@ Modern IT and operations teams frequently lose valuable time, budget, and securi
 
 | Name | Role | Roll Number |
 | :--- | :--- | :--- |
-| **Ashutosh Singh** |  | `202510101150121` |
+| **Ashutosh Singh** | Developer | `202510101150121` |
 
 
----
 
-## 🎞️ Interactive 3D Presentation Deck (`index.html`)
-
-This repository includes the full **14-slide static HTML/CSS/JS presentation website** built with **Three.js (r149 UMD)** and **GSAP (3.12)** stored locally under `vendor/`, so it runs completely offline without any build step or framework.
-
-### How to Open the Presentation
-1. **Direct Double-Click (Offline `file://`)**: Double-click [`index.html`](index.html) or [`Launch_Presentation.cmd`](Launch_Presentation.cmd) in Windows Explorer to open the presentation directly in Chrome, Edge, or any modern browser.
-2. **Via Local HTTP Server** (optional):
-   ```bash
-   npx serve .
-   ```
-   Then visit `http://localhost:3000` (or any chosen port).
-
-### Presentation Controls & Presenter Tools
-- **Slide Navigation:** `→` / `←`, `Space`, `PageUp` / `PageDown`, number keys `1`–`9`, `Home` / `End`, touch swipe, or bottom navigation dots
-- **Fullscreen:** Press `F`
-- **Speaker Notes Drawer:** Press `N` to open/close speaker notes for every slide (editable in `js/content.js`)
-- **Slide Overview Grid:** Press `O` to see all 14 slides and click any card to jump
-- **Presentation Timer:** Press `T` to toggle the live elapsed timer (`mm:ss`; click to pause/resume, double-click to reset)
-- **Shortcuts Help:** Press `?` to view all keyboard shortcuts
-- **Print / Save as PDF:** Open `index.html?print` or press `Ctrl + P` for landscape one-slide-per-page export
-- **Product Tour (Slide 10):** Interactive 3D browser frame walking through all 22 real screenshots from `assets/screens/` (`↑` / `↓` or Auto-Play), plus an **Open live app** button (`http://localhost:3000/login`)
-
----
 
 ## 🌟 Core Modules & Implemented Features
 
