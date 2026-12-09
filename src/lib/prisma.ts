@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as {
 const dbUrl = process.env.DATABASE_URL
   ? process.env.DATABASE_URL.includes('connection_limit')
     ? process.env.DATABASE_URL
-    : `${process.env.DATABASE_URL}&connection_limit=5`
+    : `${process.env.DATABASE_URL}${process.env.DATABASE_URL.includes('?') ? '&' : '?'}connection_limit=5`
   : undefined;
 
 const basePrisma =
