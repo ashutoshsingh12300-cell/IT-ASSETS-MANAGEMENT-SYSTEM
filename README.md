@@ -23,11 +23,8 @@ Modern IT and operations teams frequently lose valuable time, budget, and securi
 
 | Name | Role | Roll Number |
 | :--- | :--- | :--- |
-| **Ashutosh Singh** | Team Head | `202510101150121` |
-| **Subh Yadav** | Head Coordinator | `202510101150148` |
-| **Gauri Yadav** | Group Tracker | `2025510101150174` |
-| **Vinay Singh** | Data Collector | `202510101150132` |
-| **Nakul Chaudhary** | Coordinator | `202510101150140` |
+| **Ashutosh Singh** |  | `202510101150121` |
+
 
 ---
 
